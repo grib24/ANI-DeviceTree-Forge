@@ -256,13 +256,18 @@ jobs:
           sudo apt-get clean
           df -h
 
-      - name: Configure 12 GB Swap Space
+      - name: Configure 24 GB Swap Space & disable systemd-oomd
         run: |
+          sudo systemctl stop systemd-oomd systemd-oomd.socket 2>/dev/null || true
+          sudo systemctl mask systemd-oomd systemd-oomd.socket 2>/dev/null || true
           sudo swapoff -a || true
-          sudo fallocate -l 12G /mnt/forge_swapfile
+          sudo rm -f /mnt/forge_swapfile
+          sudo fallocate -l 24G /mnt/forge_swapfile
           sudo chmod 600 /mnt/forge_swapfile
           sudo mkswap /mnt/forge_swapfile
           sudo swapon /mnt/forge_swapfile
+          sudo sysctl vm.swappiness=100
+          sudo sysctl vm.overcommit_memory=1
           free -h
 
       - name: Install Android Recovery Build Dependencies
@@ -381,9 +386,9 @@ jobs:
           [ "$TARGET_OVERRIDE" != "auto" ] && TARGET="$TARGET_OVERRIDE"
           echo "target=$TARGET" >> "$GITHUB_OUTPUT"
 
-          # Keep Soong's Go heap bounded on 16 GB GitHub runners
-          export GOGC=40
-          export GOMEMLIMIT=11GiB
+          # Bounded Go heap; combined with 24G swap and no systemd-oomd
+          export GOGC=15
+          export GOMEMLIMIT=8GiB
 
           if [ "$ENABLE_CCACHE" = "true" ]; then
             export CCACHE_DIR="$SRC_DIR/out/ccache"
