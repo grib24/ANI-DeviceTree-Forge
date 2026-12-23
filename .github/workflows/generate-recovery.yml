@@ -415,44 +415,40 @@ jobs:
             ccache-${{ inputs.recovery_flavor }}-${{ steps.sync.outputs.branch }}-${{ needs.generate-tree.outputs.codename }}-
             ccache-${{ inputs.recovery_flavor }}-${{ steps.sync.outputs.branch }}-
 
-      - name: Apply Unisoc legacy DRM patch (disable atomic, use drmModeSetCrtc)
+      - name: Apply Unisoc legacy DRM patch (MANDATORY)
         run: |
+          set -e
           SRC_DIR="${{ steps.sync.outputs.src_dir }}"
           cd "$SRC_DIR"
 
-          if [ ! -d /tmp/unisoc_drm_patch ]; then
-            git clone --depth=1 https://github.com/rtyutechstudio/unisoc-twrp-sourcecode_patch /tmp/unisoc_drm_patch 2>/dev/null || true
-          fi
+          LOCAL_PATCH="$GITHUB_WORKSPACE/patches/graphics_drm.cpp.sprd_legacy_kms_fixed"
+          PATCH_FILE=""
 
-          TARGETS=$(find bootable/recovery vendor/aera -name 'graphics_drm.cpp' 2>/dev/null)
-          echo "[forge] graphics_drm.cpp candidates:"
-          echo "$TARGETS"
-
-          PATCH_FILE=$(find /tmp/unisoc_drm_patch -name 'graphics_drm.cpp' 2>/dev/null | head -n1)
-          if [ -n "$PATCH_FILE" ] && [ -f "$PATCH_FILE" ]; then
-            for t in $TARGETS; do
-              cp -f "$PATCH_FILE" "$t"
-              echo "[forge] Replaced $t with unisoc-patched graphics_drm.cpp"
-            done
+          if [ -f "$LOCAL_PATCH" ] && [ -s "$LOCAL_PATCH" ]; then
+            PATCH_FILE="$LOCAL_PATCH"
+            echo "[forge] Using local patch: $LOCAL_PATCH ($(wc -c < "$PATCH_FILE") bytes)"
           else
-            echo "::warning::Unisoc DRM patch file not found in fetched repo"
+            echo "::warning::Local patch not found, falling back to raw GitHub URL"
+            PATCH_URL="https://raw.githubusercontent.com/rtyutechstudio/unisoc-twrp-sourcecode_patch/main/graphics_drm.cpp.sprd_legacy_kms_fixed"
+            PATCH_FILE="/tmp/graphics_drm_patched.cpp"
+            curl -fsSL "$PATCH_URL" -o "$PATCH_FILE"
+            [ -s "$PATCH_FILE" ] || { echo "::error::Failed to download patch from $PATCH_URL"; exit 1; }
+            echo "[forge] Downloaded patch: $(wc -c < "$PATCH_FILE") bytes"
           fi
 
-          # Fallback: disable DRM_CLIENT_CAP_ATOMIC in-place wherever it is enabled
-          for t in $TARGETS; do
-            sed -i -E 's|(DRM_CLIENT_CAP_ATOMIC[^;]*,[[:space:]]*)1\)|\g<1>0)|g' "$t" 2>/dev/null || true
-          done
-
-          # Any other file in AERA/LVGL using atomic DRM
-          OTHERS=$(grep -rl "DRM_CLIENT_CAP_ATOMIC" bootable/recovery vendor/aera 2>/dev/null | grep -v graphics_drm.cpp || true)
-          if [ -n "$OTHERS" ]; then
-            echo "[forge] Additional atomic DRM files:"
-            echo "$OTHERS"
-            for f in $OTHERS; do
-              sed -i -E 's|(DRM_CLIENT_CAP_ATOMIC[^;]*,[[:space:]]*)1\)|\g<1>0)|g' "$f" 2>/dev/null || true
-            done
+          TARGET=$(find bootable/recovery -name 'graphics_drm.cpp' -type f 2>/dev/null | head -n1 || true)
+          if [ -z "$TARGET" ] || [ ! -f "$TARGET" ]; then
+            echo "::error::graphics_drm.cpp not found under bootable/recovery"
+            exit 1
           fi
-          echo "[forge] DRM legacy patch step complete"
+          echo "[forge] Target: $TARGET"
+
+          cp -f "$PATCH_FILE" "$TARGET"
+          if grep -q 'DRM_CLIENT_CAP_ATOMIC' "$TARGET"; then
+            echo "::error::Patched graphics_drm.cpp still contains DRM_CLIENT_CAP_ATOMIC"
+            exit 1
+          fi
+          echo "::notice::Unisoc DRM legacy patch applied to $TARGET"
 
       - name: Compile Recovery Image
         id: compile
