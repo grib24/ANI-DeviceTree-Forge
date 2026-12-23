@@ -4,13 +4,14 @@
 AERA_MAINTAINER := ANI-DeviceTree-Forge
 # Use Beta build type so AERA does not force OF_ADVANCED_SECURITY=1 (which kills adbd & MTP on boot)
 AERA_BUILD_TYPE := Beta
-# 1080-wide reference height (720x1600 physical -> 1080x2400 -> 1:1 native AERA canvas)
-AERA_SCREEN_H := 2400
+# 1080-wide reference height (720x1600 physical -> 1080x1200 -> 1:1 native AERA canvas)
+AERA_SCREEN_W := 540
+AERA_SCREEN_H := 1200
 AERA_STATUS_H := 120
 AERA_HIDE_NOTCH := 1
 AERA_STATUS_INDENT_LEFT := 48
 AERA_STATUS_INDENT_RIGHT := 48
-AERA_UI_ADAPTIVE_RESOLUTION := true
+AERA_UI_ADAPTIVE_RESOLUTION := false
 AERA_FRAMERATE := 120
 AERA_ENABLE_ALL_PARTITION_TOOLS := 1
 AERA_WORKAROUND_BACKUP_BUG := 1
