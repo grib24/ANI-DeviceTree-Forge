@@ -445,20 +445,14 @@ jobs:
 
           cp -f "$PATCH_FILE" "$TARGET"
 
-          # AERA-specific function missing from TWRP patch
-          cat >> "$TARGET" <<'EOF'
+          # AERA-specific C++ function missing from TWRP patch (symbol _Z28gr_drm_get_presented_surfacev)
+          printf '\nstruct GRSurface;\nGRSurface* gr_drm_get_presented_surface() { return nullptr; }\n' >> "$TARGET"
 
-// Stub for AERA-specific function not present in TWRP patch
-extern "C" GRSurface* gr_drm_get_presented_surface() {
-    return nullptr;
-}
-EOF
           if grep -q 'DRM_CLIENT_CAP_ATOMIC' "$TARGET"; then
             echo "::error::Patched graphics_drm.cpp still contains DRM_CLIENT_CAP_ATOMIC"
             exit 1
           fi
           echo "::notice::Unisoc DRM legacy patch applied to $TARGET"
-
       - name: Compile Recovery Image
         id: compile
         shell: bash
