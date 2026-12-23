@@ -936,7 +936,8 @@ def patch_recovery_tree(
         # AERA UI uses a 1080-wide reference space scaled by 4/3 to its native 1440-wide canvas.
         # Setting AERA_SCREEN_W to physical 1440 would upscale the canvas to 1920x4160 (tiny + slow!).
         # Leaving AERA_SCREEN_W unset and computing AERA_SCREEN_H in 1080-wide units gives a crisp 1:1 native UI.
-        ref_h = round(disp.height * 1080 / disp.width) if disp.width > 0 else 2340
+        ref_w = round(disp.width * 3 / 4) if disp.width > 0 else 810
+        ref_h = round(disp.height * 3 / 4) if disp.height > 0 else 1800
         status_h = 141 if disp.height >= 3000 else 120
         aera_mk_lines = [
             f"# Auto-generated AERA Recovery configuration by ANI-DeviceTree-Forge",
@@ -946,12 +947,13 @@ def patch_recovery_tree(
             "# Use Beta build type so AERA does not force OF_ADVANCED_SECURITY=1 (which kills adbd & MTP on boot)",
             "AERA_BUILD_TYPE := Beta",
             f"# 1080-wide reference height ({disp.width}x{disp.height} physical -> 1080x{ref_h} -> 1:1 native AERA canvas)",
+            f"AERA_SCREEN_W := {ref_w}",
             f"AERA_SCREEN_H := {ref_h}",
             f"AERA_STATUS_H := {status_h}",
             "AERA_HIDE_NOTCH := 1",
             "AERA_STATUS_INDENT_LEFT := 48",
             "AERA_STATUS_INDENT_RIGHT := 48",
-            "AERA_UI_ADAPTIVE_RESOLUTION := true",
+            "AERA_UI_ADAPTIVE_RESOLUTION := false",
             "AERA_FRAMERATE := 120",
             "AERA_ENABLE_ALL_PARTITION_TOOLS := 1",
             "AERA_WORKAROUND_BACKUP_BUG := 1",
@@ -1862,7 +1864,7 @@ on property:sys.usb.controller=dummy_udc.0
                 "AERA_RECOVERY_ADDITIONAL_RELINK_LIBRARY_FILES += $(TARGET_OUT_SHARED_LIBRARIES)/libnativewindow.so",
                 "AERA_RECOVERY_ADDITIONAL_RELINK_LIBRARY_FILES += $(TARGET_OUT_SHARED_LIBRARIES)/android.hardware.security.secureclock-V1-ndk.so",
                 f"AERA_THEME := {disp.twrp_theme}",
-                "AERA_UI_ADAPTIVE_RESOLUTION := true",
+                "AERA_UI_ADAPTIVE_RESOLUTION := false",
                 "AERA_FRAMERATE := 120",
                 "AERA_INCLUDE_REPACKTOOLS := true",
                 "AERA_INCLUDE_RESETPROP := true",
