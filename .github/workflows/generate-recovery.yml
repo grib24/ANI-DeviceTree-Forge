@@ -15,7 +15,7 @@ on:
         description: 'Target Custom Recovery flavor'
         required: true
         type: choice
-        default: 'twrp'
+        default: 'aera'
         options:
           - twrp
           - orangefox
@@ -24,12 +24,12 @@ on:
       manifest_branch:
         description: 'Recovery manifest branch (leave "auto" for recommended manifest; aera defaults to aera-16.0)'
         required: false
-        default: 'auto'
+        default: 'aera-16.0'
       build_target_override:
         description: 'Build target image override ("auto" detects recovery / vendorboot / boot from dump)'
         required: false
         type: choice
-        default: 'auto'
+        default: 'vendorboot'
         options:
           - auto
           - recovery
@@ -48,7 +48,7 @@ on:
         description: 'Commit generated device/<vendor>/<codename> tree back to this fork'
         required: false
         type: boolean
-        default: true
+        default: false
       use_ccache:
         description: 'Enable persistent GitHub Actions ccache (4 GB Zstd, saved even on build errors)'
         required: false
@@ -58,12 +58,12 @@ on:
         description: 'Enable FBE /data decryption flags & crypto framework (requires matching device KeyMint/Weaver HALs)'
         required: false
         type: boolean
-        default: false
+        default: true
       use_existing_tree:
         description: 'Use existing device tree in this fork (skip generation from dump)'
         required: false
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: write
