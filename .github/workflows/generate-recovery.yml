@@ -59,6 +59,11 @@ on:
         required: false
         type: boolean
         default: false
+      use_existing_tree:
+        description: 'Use existing device tree in this fork (skip generation from dump)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -69,14 +74,14 @@ jobs:
     name: Generate & Patch Recovery Device Tree
     runs-on: ubuntu-latest
     outputs:
-      vendor: ${{ steps.gen.outputs.vendor }}
-      codename: ${{ steps.gen.outputs.codename }}
-      device_path: ${{ steps.gen.outputs.device_path }}
-      makefile_name: ${{ steps.gen.outputs.makefile_name }}
-      build_target: ${{ steps.gen.outputs.build_target }}
-      ab_device: ${{ steps.gen.outputs.ab_device }}
-      virtual_ab: ${{ steps.gen.outputs.virtual_ab }}
-      gki_modules_count: ${{ steps.gen.outputs.gki_modules_count }}
+      vendor: ${{ steps.gen_existing.outputs.vendor || steps.gen.outputs.vendor }}
+      codename: ${{ steps.gen_existing.outputs.codename || steps.gen.outputs.codename }}
+      device_path: ${{ steps.gen_existing.outputs.device_path || steps.gen.outputs.device_path }}
+      makefile_name: ${{ steps.gen_existing.outputs.makefile_name || steps.gen.outputs.makefile_name }}
+      build_target: ${{ steps.gen_existing.outputs.build_target || steps.gen.outputs.build_target }}
+      ab_device: ${{ steps.gen_existing.outputs.ab_device || steps.gen.outputs.ab_device }}
+      virtual_ab: ${{ steps.gen_existing.outputs.virtual_ab || steps.gen.outputs.virtual_ab }}
+      gki_modules_count: ${{ steps.gen_existing.outputs.gki_modules_count || steps.gen.outputs.gki_modules_count }}
     steps:
       - name: Restrict manual builds to repository owner
         if: github.event.repository.owner.login != github.event.sender.login
@@ -133,8 +138,51 @@ jobs:
           python3 -m pip install --upgrade pip
           pip install -r generator/requirements.txt || echo "::warning::twrpdtgen install failed; built-in fallback generator will be used."
 
+      - name: Resolve existing device tree metadata
+        id: gen_existing
+        if: inputs.use_existing_tree == true
+        run: |
+          set -e
+          DT_DIR=$(find device -maxdepth 2 -mindepth 2 -type d 2>/dev/null | head -n1)
+          if [ -z "$DT_DIR" ]; then
+            echo "::error::No device tree found under device/"
+            exit 1
+          fi
+          VENDOR=$(echo "$DT_DIR" | cut -d/ -f2)
+          CODENAME=$(echo "$DT_DIR" | cut -d/ -f3)
+          FLAVOR="${{ inputs.recovery_flavor }}"
+          if [ "$FLAVOR" = "aera" ]; then
+            MK=$(grep -oE 'aera_[^/]+\.mk' "$DT_DIR/AndroidProducts.mk" 2>/dev/null | head -n1 || true)
+          else
+            MK=$(grep -oE '(twrp|omni|fox|pbrp)_[^/]+\.mk' "$DT_DIR/AndroidProducts.mk" 2>/dev/null | head -n1 || true)
+          fi
+          [ -z "$MK" ] && MK=$(grep -oE '[^/]+\.mk' "$DT_DIR/AndroidProducts.mk" 2>/dev/null | head -n1 || true)
+          MAKEFILE_NAME="${MK%.mk}"
+          [ -z "$MAKEFILE_NAME" ] && MAKEFILE_NAME="${CODENAME}"
+          BUILD_TARGET=recovery
+          if grep -qE 'BOARD_USES_VENDOR_BOOT|TARGET_USES_VENDOR_BOOT|vendor_boot' "$DT_DIR/BoardConfig.mk" "$DT_DIR/recovery.fstab" 2>/dev/null; then
+            BUILD_TARGET=vendorboot
+          fi
+          AB_DEVICE=false
+          grep -qE 'AB_OTA_UPDATER *:= *true' "$DT_DIR/BoardConfig.mk" 2>/dev/null && AB_DEVICE=true
+          VIRTUAL_AB=false
+          grep -qE 'PRODUCT_VIRTUAL_AB_OTA|VIRTUAL_AB' "$DT_DIR/BoardConfig.mk" "$DT_DIR/device.mk" 2>/dev/null && VIRTUAL_AB=true
+          GKI_COUNT=$(find "$DT_DIR" -name '*.ko' 2>/dev/null | wc -l | tr -d ' ' || echo 0)
+          {
+            echo "vendor=$VENDOR"
+            echo "codename=$CODENAME"
+            echo "device_path=$DT_DIR"
+            echo "makefile_name=$MAKEFILE_NAME"
+            echo "build_target=$BUILD_TARGET"
+            echo "ab_device=$AB_DEVICE"
+            echo "virtual_ab=$VIRTUAL_AB"
+            echo "gki_modules_count=$GKI_COUNT"
+          } >> "$GITHUB_OUTPUT"
+          echo "[forge] Using existing tree: $DT_DIR ($VENDOR/$CODENAME)"
+
       - name: Generate & live-patch recovery device tree
         id: gen
+        if: inputs.use_existing_tree != true
         env:
           RECOVERY_FLAVOR: ${{ inputs.recovery_flavor }}
           MAINTAINER: ${{ inputs.maintainer }}
@@ -179,10 +227,11 @@ jobs:
       - name: Upload generated device tree artifact
         uses: actions/upload-artifact@v4
         with:
-          name: recovery-device-tree-${{ steps.gen.outputs.codename }}
-          path: ${{ steps.gen.outputs.device_path }}
+          name: recovery-device-tree-${{ steps.gen_existing.outputs.codename || steps.gen.outputs.codename }}
+          path: ${{ steps.gen_existing.outputs.device_path || steps.gen.outputs.device_path }}
 
       - name: Upload build metadata artifact
+        if: inputs.use_existing_tree != true
         uses: actions/upload-artifact@v4
         with:
           name: recovery-build-meta-${{ steps.gen.outputs.codename }}
@@ -190,16 +239,16 @@ jobs:
           retention-days: 1
 
       - name: Upload stock vendor_boot artifact for safe fragment patching
-        if: steps.gen.outputs.build_target == 'vendorboot'
+        if: (steps.gen_existing.outputs.build_target || steps.gen.outputs.build_target) == 'vendorboot'
         uses: actions/upload-artifact@v4
         with:
-          name: stock-vendor-boot-${{ steps.gen.outputs.codename }}
+          name: stock-vendor-boot-${{ steps.gen_existing.outputs.codename || steps.gen.outputs.codename }}
           path: /tmp/forge-dump/stock/vendor_boot.img
           if-no-files-found: ignore
           retention-days: 1
 
       - name: Commit generated device tree to fork
-        if: inputs.commit_tree == true
+        if: inputs.commit_tree == true && inputs.use_existing_tree != true
         env:
           DEVICE_PATH: ${{ steps.gen.outputs.device_path }}
           CODENAME: ${{ steps.gen.outputs.codename }}
@@ -217,8 +266,9 @@ jobs:
 
       - name: Publish Tree Report to Job Summary
         run: |
-          if [ -f "${{ steps.gen.outputs.device_path }}/FORGE_REPORT.md" ]; then
-            cat "${{ steps.gen.outputs.device_path }}/FORGE_REPORT.md" >> "$GITHUB_STEP_SUMMARY"
+          DT_PATH="${{ steps.gen_existing.outputs.device_path || steps.gen.outputs.device_path }}"
+          if [ -f "$DT_PATH/FORGE_REPORT.md" ]; then
+            cat "$DT_PATH/FORGE_REPORT.md" >> "$GITHUB_STEP_SUMMARY"
           fi
 
   build-recovery:
@@ -364,6 +414,45 @@ jobs:
           restore-keys: |
             ccache-${{ inputs.recovery_flavor }}-${{ steps.sync.outputs.branch }}-${{ needs.generate-tree.outputs.codename }}-
             ccache-${{ inputs.recovery_flavor }}-${{ steps.sync.outputs.branch }}-
+
+      - name: Apply Unisoc legacy DRM patch (disable atomic, use drmModeSetCrtc)
+        run: |
+          SRC_DIR="${{ steps.sync.outputs.src_dir }}"
+          cd "$SRC_DIR"
+
+          if [ ! -d /tmp/unisoc_drm_patch ]; then
+            git clone --depth=1 https://github.com/rtyutechstudio/unisoc-twrp-sourcecode_patch /tmp/unisoc_drm_patch 2>/dev/null || true
+          fi
+
+          TARGETS=$(find bootable/recovery vendor/aera -name 'graphics_drm.cpp' 2>/dev/null)
+          echo "[forge] graphics_drm.cpp candidates:"
+          echo "$TARGETS"
+
+          PATCH_FILE=$(find /tmp/unisoc_drm_patch -name 'graphics_drm.cpp' 2>/dev/null | head -n1)
+          if [ -n "$PATCH_FILE" ] && [ -f "$PATCH_FILE" ]; then
+            for t in $TARGETS; do
+              cp -f "$PATCH_FILE" "$t"
+              echo "[forge] Replaced $t with unisoc-patched graphics_drm.cpp"
+            done
+          else
+            echo "::warning::Unisoc DRM patch file not found in fetched repo"
+          fi
+
+          # Fallback: disable DRM_CLIENT_CAP_ATOMIC in-place wherever it is enabled
+          for t in $TARGETS; do
+            sed -i -E 's|(DRM_CLIENT_CAP_ATOMIC[^;]*,[[:space:]]*)1\)|\g<1>0)|g' "$t" 2>/dev/null || true
+          done
+
+          # Any other file in AERA/LVGL using atomic DRM
+          OTHERS=$(grep -rl "DRM_CLIENT_CAP_ATOMIC" bootable/recovery vendor/aera 2>/dev/null | grep -v graphics_drm.cpp || true)
+          if [ -n "$OTHERS" ]; then
+            echo "[forge] Additional atomic DRM files:"
+            echo "$OTHERS"
+            for f in $OTHERS; do
+              sed -i -E 's|(DRM_CLIENT_CAP_ATOMIC[^;]*,[[:space:]]*)1\)|\g<1>0)|g' "$f" 2>/dev/null || true
+            done
+          fi
+          echo "[forge] DRM legacy patch step complete"
 
       - name: Compile Recovery Image
         id: compile
