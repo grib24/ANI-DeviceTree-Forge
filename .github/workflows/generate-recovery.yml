@@ -444,6 +444,15 @@ jobs:
           echo "[forge] Target: $TARGET"
 
           cp -f "$PATCH_FILE" "$TARGET"
+
+          # AERA-specific function missing from TWRP patch
+          cat >> "$TARGET" <<'EOF'
+
+// Stub for AERA-specific function not present in TWRP patch
+extern "C" GRSurface* gr_drm_get_presented_surface() {
+    return nullptr;
+}
+EOF
           if grep -q 'DRM_CLIENT_CAP_ATOMIC' "$TARGET"; then
             echo "::error::Patched graphics_drm.cpp still contains DRM_CLIENT_CAP_ATOMIC"
             exit 1
