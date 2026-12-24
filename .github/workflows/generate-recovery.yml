@@ -516,16 +516,17 @@ jobs:
             mkdir -p "$CCACHE_DIR"
             export USE_CCACHE=1
             export CCACHE_EXEC=/usr/bin/ccache
-            export CCACHE_MAXSIZE=3G
+            export CCACHE_MAXSIZE=7G
             export CCACHE_COMPRESS=1
             export CCACHE_COMPRESSLEVEL=6
             export CCACHE_NOHASHDIR=1
             export CCACHE_COMPILERCHECK=content
-            export CCACHE_SLOPPINESS=include_file_mtime,include_file_ctime,time_macros
+            export CCACHE_SLOPPINESS=include_file_mtime,include_file_ctime,time_macros,file_macro
             export CCACHE_BASEDIR="$(readlink -f "$SRC_DIR")"
-            ccache -M 3G
+            export BUILD_NUMBER=forge_ci
+            ccache -M 7G
             ccache -z
-            echo "[forge] Soong-safe ccache enabled at $CCACHE_DIR (max 3G, Zstd compression)."
+            echo "[forge] Soong-safe ccache enabled at $CCACHE_DIR (max 7G, Zstd compression)."
           fi
 
           set +e
@@ -651,9 +652,6 @@ jobs:
             fi
           }
 
-          if [ -n "$EXTRA_MKA_TARGETS" ]; then
-            run_mka -k 0 $EXTRA_MKA_TARGETS -j$(nproc --all)
-          fi
           run_mka -k 0 adbd $EXTRA_MKA_TARGETS "${TARGET}image" -j$(nproc --all)
 
           OUT_PROD="$SRC_DIR/out/target/product/$CODENAME"
