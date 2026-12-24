@@ -48,3 +48,6 @@ PRODUCT_DEFAULT_PROPERTY_OVERRIDES += \
     ro.adb.secure=0 \
     persist.sys.usb.config=adb \
     sys.usb.config=adb
+
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/recovery/root/init.recovery.ums9230_latte.rc:$(TARGET_COPY_OUT_RECOVERY)/root/init.recovery.ums9230_latte.rc
