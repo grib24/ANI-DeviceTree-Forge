@@ -445,8 +445,28 @@ jobs:
 
           cp -f "$PATCH_FILE" "$TARGET"
 
-          # AERA-specific C++ function missing from TWRP patch (symbol _Z28gr_drm_get_presented_surfacev)
-          printf '\ngr_surface gr_drm_get_presented_surface(void) { return nullptr; }\n' >> "$TARGET"
+          # AERA-specific C++ direct-scanout wrappers wired to legacy Unisoc DRM buffers
+          cat << 'EOF' >> "$TARGET"
+
+void gr_drm_get_scanout_buffers(gr_surface* buf0, gr_surface* buf1) {
+    if (buf0) *buf0 = drm_surfaces[0] ? &drm_surfaces[0]->base : nullptr;
+    if (buf1) *buf1 = drm_surfaces[1] ? &drm_surfaces[1]->base : nullptr;
+}
+
+void gr_drm_present(gr_surface surf) {
+    if (!surf) return;
+    if (drm_surfaces[1] && surf == &drm_surfaces[1]->base) {
+        current_buffer = 1;
+    } else if (drm_surfaces[0] && surf == &drm_surfaces[0]->base) {
+        current_buffer = 0;
+    }
+    update_plane_fb();
+}
+
+gr_surface gr_drm_get_presented_surface(void) {
+    return drm_surfaces[current_buffer] ? &drm_surfaces[current_buffer]->base : nullptr;
+}
+EOF
 
           if grep -q 'DRM_CLIENT_CAP_ATOMIC' "$TARGET"; then
             echo "::error::Patched graphics_drm.cpp still contains DRM_CLIENT_CAP_ATOMIC"
