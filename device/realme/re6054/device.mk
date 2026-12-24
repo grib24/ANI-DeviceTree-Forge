@@ -42,3 +42,9 @@ PRODUCT_SOONG_NAMESPACES += device/realme/re6054
 
 PRODUCT_PACKAGES += \
     storageproxyd_recovery
+
+# Enable root ADB without RSA prompt in recovery
+PRODUCT_DEFAULT_PROPERTY_OVERRIDES += \
+    ro.adb.secure=0 \
+    persist.sys.usb.config=adb \
+    sys.usb.config=adb

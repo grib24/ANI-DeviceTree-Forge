@@ -209,7 +209,7 @@ jobs:
           if zipfile.is_zipfile(src):
               with zipfile.ZipFile(src) as zf:
                   for m in zf.namelist():
-                      if m.endswith("images/vendor_boot.img"):
+                      if m.endswith("vendor_boot.img"):
                           dst.write_bytes(zf.read(m))
                           print(f"[forge] Extracted stock vendor_boot.img ({dst.stat().st_size} bytes)")
                           break
