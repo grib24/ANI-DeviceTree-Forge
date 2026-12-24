@@ -446,7 +446,7 @@ jobs:
           cp -f "$PATCH_FILE" "$TARGET"
 
           # AERA-specific C++ function missing from TWRP patch (symbol _Z28gr_drm_get_presented_surfacev)
-          printf '\nstruct GRSurface;\nGRSurface* gr_drm_get_presented_surface() { return nullptr; }\n' >> "$TARGET"
+          printf '\ngr_surface gr_drm_get_presented_surface(void) { return nullptr; }\n' >> "$TARGET"
 
           if grep -q 'DRM_CLIENT_CAP_ATOMIC' "$TARGET"; then
             echo "::error::Patched graphics_drm.cpp still contains DRM_CLIENT_CAP_ATOMIC"
@@ -606,11 +606,25 @@ jobs:
           else
             lunch "${MAKEFILE_NAME}-eng"
           fi
+          set -o pipefail
+          BUILD_LOG="/tmp/forge_build.log"
+          : > "$BUILD_LOG"
+
+          run_mka() {
+            echo "[forge] Running: mka $*"
+            if ! mka "$@" 2>&1 | tee -a "$BUILD_LOG"; then
+              echo "::error::Compilation failed! Extracting all compiler/linker errors:"
+              echo "================ BUILD ERRORS ================"
+              grep -E "(^FAILED:| error:|undefined symbol:|undefined reference to)" "$BUILD_LOG" | tail -n 100 || true
+              echo "=============================================="
+              exit 1
+            fi
+          }
+
           if [ -n "$EXTRA_MKA_TARGETS" ]; then
-            echo "[forge] Pre-building recovery helper targets: $EXTRA_MKA_TARGETS"
-            mka $EXTRA_MKA_TARGETS -j$(nproc --all)
+            run_mka -k 0 $EXTRA_MKA_TARGETS -j$(nproc --all)
           fi
-          mka adbd $EXTRA_MKA_TARGETS "${TARGET}image" -j$(nproc --all)
+          run_mka -k 0 adbd $EXTRA_MKA_TARGETS "${TARGET}image" -j$(nproc --all)
 
           OUT_PROD="$SRC_DIR/out/target/product/$CODENAME"
           mkdir -p "$HOME/forge_release"
