@@ -621,6 +621,7 @@ jobs:
               mkdir -p /tmp/abie/build/unzip_boot
               cp -f "$STOCK_TPL"/* /tmp/abie/build/unzip_boot/
               cp -f "$STOCK_TPL/ramdisk.1.lz4" /tmp/abie/build/unzip_boot/ramdisk.img.lz4
+              cp -f /tmp/forge_stock/vendor_boot.img /tmp/abie/vendor_boot.img
               cp -f "$BUILT_REC" /tmp/abie/build/unzip_boot/ramdisk.2.lz4
 
               python3 -c '
@@ -695,6 +696,18 @@ jobs:
                   -H "Authorization: Bearer $GH_TOKEN" \
                   "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/caches/$cid"
               done || true
+
+      - name: Show Build & Repack Errors Summary
+        if: failure()
+        run: |
+          echo "================ BUILD & REPACK ERRORS ================"
+          if [ -f /tmp/forge_build.log ]; then
+            grep -E "(^FAILED:| error:|undefined symbol:|undefined reference to)" /tmp/forge_build.log | tail -n 100 || true
+          fi
+          if [ -f /tmp/abie/build/reports/problems/problems-report.html ]; then
+            echo "[forge] Gradle problems report generated at /tmp/abie/build/reports/problems/problems-report.html"
+          fi
+          echo "======================================================="
 
       - name: Upload Built Recovery Artifacts
         uses: actions/upload-artifact@v4
