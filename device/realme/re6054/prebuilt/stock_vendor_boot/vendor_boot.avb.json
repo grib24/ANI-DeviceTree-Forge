@@ -1,0 +1,69 @@
+{
+  "header" : {
+    "required_libavb_version_major" : 1,
+    "required_libavb_version_minor" : 0,
+    "authentication_data_block_size" : 576,
+    "auxiliary_data_block_size" : 1408,
+    "algorithm_type" : 2,
+    "hash_offset" : 0,
+    "hash_size" : 32,
+    "signature_offset" : 32,
+    "signature_size" : 512,
+    "public_key_offset" : 360,
+    "public_key_size" : 1032,
+    "public_key_metadata_offset" : 1392,
+    "public_key_metadata_size" : 0,
+    "descriptors_offset" : 0,
+    "descriptors_size" : 360,
+    "rollback_index" : 0,
+    "flags" : 0,
+    "release_string" : "avbtool 1.3.0"
+  },
+  "authBlob" : {
+    "offset" : 38678784,
+    "size" : 576,
+    "hash" : "75f24fac217cf49b7e1320cd373d971ffa55c3e73ba9927b4db6c2b292687d0c",
+    "signature" : "1fca453395b5435bf661b9a64268271307f1d5046c77583fb2898e4f0da3025b2ced751baa5adef758ba8f8de5779f3a9b82aa7114d6aed58aed2ac87f85381ef8a10c57ec290fed0dca18c713a6a0c68e83bc47b138b41673176438780edddd2aa6c4b2acfe9958de87b9c27977128054d93da9139b9f5da730fad65f8ce37a2c4d630420e25f1552d793022a5bbb7a292ea512b351c6f97cea7b95b02172f3504f3215bb00596a5b77c5bcde9088a2f50bed537a3b17f184e268b9f3bbec067f47ba959451f322bbf7640c959f3a6a33374a88cad367e1472088b6cc7628489f0bf5c59f7d0ecf7046a1ea0a2cd354aed0dca6855fafcc500e8672931d9db147d091394be991b00a576cb5823aa64a5a23328fa33fbe7554fd2cdd01aae3f9dcacea9be915d84bab662d99058efe7f1f03cf7797ca4ffe8c87e367392368d1a348ef89c3a490618c8cbfd29dafd4724e8935b6d649996f64c39d98eb71ca9f132d1eeff109559a36f6befab7b09d995d9d1c94e8e12698d03b42ba6f94d5a0d997067d5bfdd8a6e585fc4ff0eb61c9a6f8039d9a772f85fd326ee6efa1af1e27c5ea2da5802cd18f36ed9d2eaf924327eecaac259a27b087483b8d89f56c149cff121a5bbe33589464b5b396f914b4bad8dd0a29da4c2539b54a1f38df202a58ac89cb8ad5e22cf868f84351c44aa08929c38f612f25fc5a7e27da6a09ce2a"
+  },
+  "auxBlob" : {
+    "pubkey" : {
+      "offset" : 360,
+      "size" : 1032,
+      "pubkey" : "AAAQAFEsJeenBkXLvEI0ecHNt9TForTO+gDl56qaJm4IOUIN1MaxUzxDxI1etPpKQswhGQjnTNc8qibFxOzSku8Y9+lla3PtHa/TM5IPw0/zc2bwaZjRw8HmQY1MnAmWl4gSUb0EDhxxYURzdqqwl7UwU1fNQRep5dxME/YLN7GkQSH5ohTiPxHdGxucBrKXddaCOw0hAs7k0KbjJ3/quuOHfx8plgv72fkPdm/dp3iMcsOlD9Tss/WfAFmLvofPD2rGrn9z9F1cTQk+a1tpy+zPyJOeh9ePGZr9vAFRaESmSdR1loweiyDoVgKum5ffGOo4pC9DRKnUMtbay43glb+pZPHNfchuRl9jYvZsIRq3X88NIBozs9lpop2+ae2jMxXTPQ0PBteugw0Y7kpUiCCK58VIxzis9KeEO6iFEwHidXaXb77J3Ph912ED3NZLz7A7mnAZf7GuVW3n+H9NDWnnK82+6vzbdjD193i8Us+8/WZ+eMBs8dfwfIDACIfTtwfu/Z0LNHVtcx6UXOR22ENimUQ8Zwcwc5ITJ8ZMgr+OQdxtUZJiKZuEUYHt/x0xgWu8qpukWo4C5n/+xX3fcsQ7y7Qltxd/6hquFBMeRAfG3VQsZeBshwogNUxtkJxA1VGda/isb4ZI3GNBpzRZeRoDNACDjBuWvQqK8qBhVYkwdb+1BsjiKS4jYeVxPySC82qw7Adp9ApfoDBXSvYezLSJYNBO6WZwCpPJpGbjQTMiqmD64AEQHODDaGOOt/kdRLKBrDDWqDLOprRWGkcmaQjq7sYnNswIqm2D7Nbxd4yH2HVm/bUrZGG9V30YH24Oa/9JTHLBaVRunQVsCu2sPbuEtixb0xJbtIZ1WSzeibbq5UFkh++rWpQfKUPAfpaDB2jDIMuBEAGHG3NOAYotq70f4apKQaSPaOz1GNnirUSmkiyUBy9ysznDsMVVqvEHb15AaqHOfM55+Pn6ToFetApbseBYgpAM4gyb6fPJ9cyn+3IIUpT1+o0jVqSrisJIwqwGnA5OjBqF5bP5w32QyVXyX2jJ3mWXmspSlEwkGmiSEhm3lvyxXR5NWFsuUV5ALaPOHCEnm3nopzFs9SyieGqptjtDy+ghLdxud+SkzT6sf7GqauLpQ7BzYkqSemHl+pIDEgaWhQBWvZmNF7aojnyJUI3xw0Ee1tmQIMITtTavjXkXsTI51db9iaCf7oES9l6exw3pjmYoXqPwphsF52th/CTweluE+HYRu/NbiqtRpqFS1scWgtKcursKF+Ecr1jQVTaqzXoFQcjkfcw15N7MNg1SaTEzt0UTdOkBX0O09v3gYbMprrTKfsrsRiuaThbb1265c9bKpBE3nLZBSZ5t5MwefHnj"
+    },
+    "pubkeyMeta" : null,
+    "propertyDescriptors" : [ {
+      "tag" : 0,
+      "num_bytes_following" : 136,
+      "sequence" : 2,
+      "key" : "com.android.build.vendor_boot.fingerprint",
+      "value" : "realme/RMX3930/RE6054:13/TP1A.220624.014/T.R4T2.1793975991:user/release-keys"
+    } ],
+    "hashTreeDescriptors" : [ ],
+    "hashDescriptors" : [ {
+      "tag" : 2,
+      "num_bytes_following" : 192,
+      "sequence" : 1,
+      "flags" : 0,
+      "partition_name" : "vendor_boot",
+      "hash_algorithm" : "sha256",
+      "image_size" : 38678528,
+      "salt" : "jYRPwrx5z4ePpeEkIF6Lj2fMJYo8mOfnFd1XK1qC8fY=",
+      "digest" : "9tGNaG3SVl/5gNCyl1UMetcgDHHijveWIScMw0Rn0Xc=",
+      "partition_name_len" : 11,
+      "salt_len" : 32,
+      "digest_len" : 32,
+      "flagsInterpretation" : "0:A/B system"
+    } ],
+    "kernelCmdlineDescriptors" : [ ],
+    "chainPartitionDescriptors" : [ ],
+    "unknownDescriptors" : [ ]
+  },
+  "footer" : {
+    "versionMajor" : 1,
+    "versionMinor" : 0,
+    "originalImageSize" : 38678528,
+    "vbMetaOffset" : 38678528,
+    "vbMetaSize" : 2240
+  }
+}
