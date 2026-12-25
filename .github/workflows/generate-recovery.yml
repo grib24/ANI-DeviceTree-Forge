@@ -75,7 +75,7 @@ jobs:
           exit 1
 
       - name: Checkout fork
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           lfs: true
 
@@ -114,7 +114,7 @@ jobs:
           fi
 
       - name: Setup Python & twrpdtgen
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
@@ -191,14 +191,14 @@ jobs:
           PY
 
       - name: Upload generated device tree artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: recovery-device-tree-${{ steps.gen_existing.outputs.codename }}
           path: ${{ steps.gen_existing.outputs.device_path }}
 
       - name: Upload stock vendor_boot artifact for safe fragment patching
         if: (steps.gen_existing.outputs.build_target || steps.gen.outputs.build_target) == 'vendorboot'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: stock-vendor-boot-${{ steps.gen_existing.outputs.codename }}
           path: /tmp/forge-dump/stock/vendor_boot.img
@@ -323,7 +323,7 @@ jobs:
           df -h
 
       - name: Inject generated device tree into recovery source
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: recovery-device-tree-${{ needs.generate-tree.outputs.codename }}
           path: ${{ steps.sync.outputs.src_dir }}/${{ needs.generate-tree.outputs.device_path }}
@@ -339,7 +339,7 @@ jobs:
       - name: Download stock vendor_boot.img for safe fragment repacking (if available)
         if: needs.generate-tree.outputs.build_target == 'vendorboot'
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           name: stock-vendor-boot-${{ needs.generate-tree.outputs.codename }}
           path: /tmp/forge_stock
@@ -347,7 +347,7 @@ jobs:
       - name: Restore ccache for faster C/C++ rebuilds
         if: inputs.use_ccache == true
         continue-on-error: true
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: ${{ steps.sync.outputs.src_dir }}/out/ccache
           key: ccache-${{ inputs.recovery_flavor }}-${{ steps.sync.outputs.branch }}-${{ needs.generate-tree.outputs.codename }}-${{ github.run_id }}
@@ -675,7 +675,7 @@ jobs:
       - name: Save ccache (even if compilation stopped early)
         if: always() && inputs.use_ccache == true && steps.sync.outcome == 'success'
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: ${{ steps.sync.outputs.src_dir }}/out/ccache
           key: ccache-${{ inputs.recovery_flavor }}-${{ steps.sync.outputs.branch }}-${{ needs.generate-tree.outputs.codename }}-${{ github.run_id }}
@@ -710,7 +710,7 @@ jobs:
           echo "======================================================="
 
       - name: Upload Built Recovery Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ inputs.recovery_flavor }}-${{ needs.generate-tree.outputs.codename }}-${{ steps.compile.outputs.target }}
           path: ~/forge_release/*
