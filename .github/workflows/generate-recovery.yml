@@ -39,28 +39,13 @@ on:
         description: 'Maintainer name stamped into OrangeFox/PBRP/Report metadata'
         required: false
         default: 'ANI-DeviceTree-Forge'
-      generate_tree_only:
-        description: 'Generate & commit device tree only (skip ~45-min recovery compilation)'
-        required: false
-        type: boolean
-        default: false
-      commit_tree:
-        description: 'Commit generated device/<vendor>/<codename> tree back to this fork'
-        required: false
-        type: boolean
-        default: false
       use_ccache:
-        description: 'Enable persistent GitHub Actions ccache (4 GB Zstd, saved even on build errors)'
+        description: 'Enable persistent GitHub Actions ccache (7 GB Zstd, saved even on build errors)'
         required: false
         type: boolean
         default: true
       enable_fbe:
-        description: 'Enable FBE /data decryption flags & crypto framework (requires matching device KeyMint/Weaver HALs)'
-        required: false
-        type: boolean
-        default: true
-      use_existing_tree:
-        description: 'Use existing device tree in this fork (skip generation from dump)'
+        description: 'Enable FBE /data decryption flags & crypto framework'
         required: false
         type: boolean
         default: true
@@ -74,14 +59,14 @@ jobs:
     name: Generate & Patch Recovery Device Tree
     runs-on: ubuntu-latest
     outputs:
-      vendor: ${{ steps.gen_existing.outputs.vendor || steps.gen.outputs.vendor }}
-      codename: ${{ steps.gen_existing.outputs.codename || steps.gen.outputs.codename }}
-      device_path: ${{ steps.gen_existing.outputs.device_path || steps.gen.outputs.device_path }}
-      makefile_name: ${{ steps.gen_existing.outputs.makefile_name || steps.gen.outputs.makefile_name }}
-      build_target: ${{ steps.gen_existing.outputs.build_target || steps.gen.outputs.build_target }}
-      ab_device: ${{ steps.gen_existing.outputs.ab_device || steps.gen.outputs.ab_device }}
-      virtual_ab: ${{ steps.gen_existing.outputs.virtual_ab || steps.gen.outputs.virtual_ab }}
-      gki_modules_count: ${{ steps.gen_existing.outputs.gki_modules_count || steps.gen.outputs.gki_modules_count }}
+      vendor: ${{ steps.gen_existing.outputs.vendor }}
+      codename: ${{ steps.gen_existing.outputs.codename }}
+      device_path: ${{ steps.gen_existing.outputs.device_path }}
+      makefile_name: ${{ steps.gen_existing.outputs.makefile_name }}
+      build_target: ${{ steps.gen_existing.outputs.build_target }}
+      ab_device: ${{ steps.gen_existing.outputs.ab_device }}
+      virtual_ab: ${{ steps.gen_existing.outputs.virtual_ab }}
+      gki_modules_count: ${{ steps.gen_existing.outputs.gki_modules_count }}
     steps:
       - name: Restrict manual builds to repository owner
         if: github.event.repository.owner.login != github.event.sender.login
@@ -140,7 +125,6 @@ jobs:
 
       - name: Resolve existing device tree metadata
         id: gen_existing
-        if: inputs.use_existing_tree == true
         run: |
           set -e
           DT_DIR=$(find device -maxdepth 2 -mindepth 2 -type d 2>/dev/null | head -n1)
@@ -180,24 +164,6 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "[forge] Using existing tree: $DT_DIR ($VENDOR/$CODENAME)"
 
-      - name: Generate & live-patch recovery device tree
-        id: gen
-        if: inputs.use_existing_tree != true
-        env:
-          RECOVERY_FLAVOR: ${{ inputs.recovery_flavor }}
-          MAINTAINER: ${{ inputs.maintainer }}
-          ENABLE_FBE: ${{ inputs.enable_fbe }}
-        run: |
-          EXTRA_ARGS=""
-          [ "$ENABLE_FBE" = "true" ] && EXTRA_ARGS="--enable-fbe"
-          python3 generator/build_recovery_dt.py \
-            --dump "${{ steps.fetch.outputs.dump_path }}" \
-            --output-dir . \
-            --recovery-flavor "$RECOVERY_FLAVOR" \
-            --maintainer "$MAINTAINER" \
-            $EXTRA_ARGS \
-            --meta-out /tmp/forge-dump/build_meta.json
-
       - name: Extract stock vendor_boot.img for safe ramdisk-only patching (if present)
         run: |
           mkdir -p /tmp/forge-dump/stock
@@ -227,46 +193,21 @@ jobs:
       - name: Upload generated device tree artifact
         uses: actions/upload-artifact@v4
         with:
-          name: recovery-device-tree-${{ steps.gen_existing.outputs.codename || steps.gen.outputs.codename }}
-          path: ${{ steps.gen_existing.outputs.device_path || steps.gen.outputs.device_path }}
-
-      - name: Upload build metadata artifact
-        if: inputs.use_existing_tree != true
-        uses: actions/upload-artifact@v4
-        with:
-          name: recovery-build-meta-${{ steps.gen.outputs.codename }}
-          path: /tmp/forge-dump/build_meta.json
-          retention-days: 1
+          name: recovery-device-tree-${{ steps.gen_existing.outputs.codename }}
+          path: ${{ steps.gen_existing.outputs.device_path }}
 
       - name: Upload stock vendor_boot artifact for safe fragment patching
         if: (steps.gen_existing.outputs.build_target || steps.gen.outputs.build_target) == 'vendorboot'
         uses: actions/upload-artifact@v4
         with:
-          name: stock-vendor-boot-${{ steps.gen_existing.outputs.codename || steps.gen.outputs.codename }}
+          name: stock-vendor-boot-${{ steps.gen_existing.outputs.codename }}
           path: /tmp/forge-dump/stock/vendor_boot.img
           if-no-files-found: ignore
           retention-days: 1
 
-      - name: Commit generated device tree to fork
-        if: inputs.commit_tree == true && inputs.use_existing_tree != true
-        env:
-          DEVICE_PATH: ${{ steps.gen.outputs.device_path }}
-          CODENAME: ${{ steps.gen.outputs.codename }}
-          FLAVOR: ${{ inputs.recovery_flavor }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$DEVICE_PATH"
-          if git diff --cached --quiet; then
-            echo "[forge] Device tree unchanged; skipping commit."
-          else
-            git commit -m "forge(recovery): generate ${FLAVOR} tree for ${CODENAME} [skip ci]"
-            git push
-          fi
-
       - name: Publish Tree Report to Job Summary
         run: |
-          DT_PATH="${{ steps.gen_existing.outputs.device_path || steps.gen.outputs.device_path }}"
+          DT_PATH="${{ steps.gen_existing.outputs.device_path }}"
           if [ -f "$DT_PATH/FORGE_REPORT.md" ]; then
             cat "$DT_PATH/FORGE_REPORT.md" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -274,7 +215,6 @@ jobs:
   build-recovery:
     name: Compile Recovery Image (${{ inputs.recovery_flavor }})
     needs: generate-tree
-    if: inputs.generate_tree_only != true
     runs-on: ubuntu-22.04
     timeout-minutes: 360
     steps:
