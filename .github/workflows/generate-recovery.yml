@@ -659,45 +659,74 @@ jobs:
           find "$OUT_PROD" -maxdepth 1 -type f \( -name '*.img' -o -name '*AERA*.zip' -o -name '*OrangeFox*.zip' -o -name '*PBRP*.zip' \) \
             -exec cp -v {} "$HOME/forge_release/" \;
 
-          # Safe vendor_boot v4 fragment repack: replace ONLY vendor_ramdisk/recovery.cpio in stock vendor_boot.img
-          # so stock Android platform ramdisk, bootconfig, cmdline & header stay 100% intact!
+          # Dual-ramdisk vendor_boot v4 repack: Fragment 0 = untouched stock PLATFORM, Fragment 1 = AERA RECOVERY
           if [ "$TARGET" = "vendorboot" ] && [ -f /tmp/forge_stock/vendor_boot.img ] && [ -f "$OUT_PROD/vendor_boot.img" ]; then
-            MAGISKBOOT=""
-            for mb in \
-              "$SRC_DIR/vendor/recovery/tools/magiskboot" \
-              "$SRC_DIR/vendor/recovery/prebuilt/x86_64/magiskboot"; do
-              [ -x "$mb" ] && { MAGISKBOOT="$mb"; break; }
-            done
-            if [ -n "$MAGISKBOOT" ]; then
-              echo "[forge] Creating safe stock-patched vendor_boot image (replacing ONLY recovery.cpio fragment)..."
-              mkdir -p /tmp/forge_repack/built /tmp/forge_repack/stock
-              (
-                cd /tmp/forge_repack/built
-                "$MAGISKBOOT" unpack -n "$OUT_PROD/vendor_boot.img" || true
-              )
-              BUILT_REC=""
-              for cand in \
-                /tmp/forge_repack/built/vendor_ramdisk/recovery.cpio \
-                /tmp/forge_repack/built/vendor_ramdisk/ramdisk.cpio \
-                /tmp/forge_repack/built/ramdisk.cpio; do
-                [ -f "$cand" ] && { BUILT_REC="$cand"; break; }
-              done
-              if [ -n "$BUILT_REC" ]; then
-                # On 64 MB vendor_boot v4 partitions (e.g. Pixel 7/8/9 Tensor), ABL enforces a ~55 MB compressed
-                # total vendor_ramdisk cap. Note `magiskboot unpack -n` leaves recovery.cpio compressed (lz4_legacy),
-                # so when compressed size exceeds 49 MB, decompress -> losslessly prune CJK font & terminfo -> recompress.
-                STOCK_VB_SZ="$(stat -c%s /tmp/forge_stock/vendor_boot.img)"
-                REC_CPIO_SZ="$(stat -c%s "$BUILT_REC")"
-                if [ "$STOCK_VB_SZ" -le 67108864 ] && [ "$REC_CPIO_SZ" -gt 51380224 ]; then
-                  echo "[forge] Losslessly slimming recovery fragment ($REC_CPIO_SZ bytes) for 64 MB vendor_boot v4 ABL cap..."
-                  if "$MAGISKBOOT" decompress "$BUILT_REC" /tmp/forge_repack/built/recovery_slim.cpio 2>/dev/null; then
-                    "$MAGISKBOOT" cpio /tmp/forge_repack/built/recovery_slim.cpio "rm twres/fonts/wqy-microhei.ttf" 2>/dev/null || true
-                    "$MAGISKBOOT" cpio /tmp/forge_repack/built/recovery_slim.cpio "rm -r system/etc/terminfo" 2>/dev/null || true
-                    "$MAGISKBOOT" compress=lz4_legacy /tmp/forge_repack/built/recovery_slim.cpio /tmp/forge_repack/built/recovery_slim.lz4 2>/dev/null || true
-                    if [ -s /tmp/forge_repack/built/recovery_slim.lz4 ]; then
-                      BUILT_REC="/tmp/forge_repack/built/recovery_slim.lz4"
-                      echo "[forge] Slimmed recovery fragment -> $(stat -c%s "$BUILT_REC") bytes (lz4_legacy)."
-                    fi
+            UNPACK_PY="$SRC_DIR/system/tools/mkbootimg/unpack_bootimg.py"
+            MKBOOT_PY="$SRC_DIR/system/tools/mkbootimg/mkbootimg.py"
+            AVBTOOL_PY="$SRC_DIR/external/avb/avbtool.py"
+            LZ4_BIN="$(command -v lz4 || echo "$SRC_DIR/prebuilts/build-tools/linux-x86/bin/lz4")"
+            if [ -f "$UNPACK_PY" ] && [ -f "$MKBOOT_PY" ]; then
+              echo "[forge] Building dual-fragment vendor_boot v4 (Stock PLATFORM + AERA RECOVERY)..."
+              rm -rf /tmp/forge_repack
+              mkdir -p /tmp/forge_repack/stock /tmp/forge_repack/built
+              python3 "$UNPACK_PY" --boot_img /tmp/forge_stock/vendor_boot.img --out /tmp/forge_repack/stock
+              python3 "$UNPACK_PY" --boot_img "$OUT_PROD/vendor_boot.img" --out /tmp/forge_repack/built
+
+              STOCK_FRAG="$(find /tmp/forge_repack/stock -maxdepth 1 -name 'vendor_ramdisk*' | sort | head -n1)"
+              BUILT_FRAG="$(find /tmp/forge_repack/built -maxdepth 1 -name 'vendor_ramdisk*' | sort | tail -n1)"
+              STOCK_DTB="/tmp/forge_repack/stock/dtb"
+              STOCK_BC="/tmp/forge_repack/stock/bootconfig"
+
+              if [ -f "$STOCK_FRAG" ] && [ -f "$BUILT_FRAG" ]; then
+                # Ensure BUILT_FRAG is lz4-compressed (legacy/frame) matching stock ramdisk compression
+                if ! file "$BUILT_FRAG" | grep -qi 'LZ4'; then
+                  "$LZ4_BIN" -l -12 --favor-decSpeed "$BUILT_FRAG" /tmp/forge_repack/aera_recovery.lz4
+                  BUILT_FRAG="/tmp/forge_repack/aera_recovery.lz4"
+                fi
+
+                PART_SIZE="$(stat -c%s /tmp/forge_stock/vendor_boot.img)"
+                OUT_DUAL="$HOME/forge_release/vendor_boot_${FLAVOR}_stock_patched.img"
+
+                BC_ARG=""
+                [ -f "$STOCK_BC" ] && BC_ARG="--vendor_bootconfig $STOCK_BC"
+                DTB_ARG=""
+                [ -f "$STOCK_DTB" ] && DTB_ARG="--dtb $STOCK_DTB"
+
+                python3 "$MKBOOT_PY" \
+                  --header_version 4 \
+                  --pagesize 0x00001000 \
+                  --base 0x00000000 \
+                  --kernel_offset 0x00008000 \
+                  --ramdisk_offset 0x05400000 \
+                  --tags_offset 0x00000100 \
+                  --dtb_offset 0x01f00000 \
+                  --vendor_cmdline "console=ttyS1,115200n8 androidboot.selinux=permissive bootconfig" \
+                  $DTB_ARG \
+                  $BC_ARG \
+                  --ramdisk_type PLATFORM \
+                  --ramdisk_name "" \
+                  --vendor_ramdisk_fragment "$STOCK_FRAG" \
+                  --ramdisk_type RECOVERY \
+                  --ramdisk_name "recovery" \
+                  --vendor_ramdisk_fragment "$BUILT_FRAG" \
+                  --vendor_boot "$OUT_DUAL"
+
+                if [ -f "$AVBTOOL_PY" ] && [ -f "$SRC_DIR/external/avb/test/data/testkey_rsa2048.pem" ]; then
+                  python3 "$AVBTOOL_PY" add_hash_footer \
+                    --image "$OUT_DUAL" \
+                    --partition_name vendor_boot \
+                    --partition_size "$PART_SIZE" \
+                    --key "$SRC_DIR/external/avb/test/data/testkey_rsa2048.pem" \
+                    --algorithm SHA256_RSA2048 || true
+                fi
+
+                cp -f "$BUILT_FRAG" "$HOME/forge_release/recovery_ramdisk_${FLAVOR}.lz4"
+                echo "[forge] Built dual-fragment vendor_boot_${FLAVOR}_stock_patched.img ($(stat -c%s "$OUT_DUAL") bytes)!"
+              else
+                echo "::warning::Could not locate stock or built vendor_ramdisk fragments."
+              fi
+            fi
+          fi
                   fi
                 fi
                 (

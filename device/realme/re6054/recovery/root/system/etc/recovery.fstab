@@ -7,5 +7,5 @@ odm                                              /odm                   erofs   
 product                                          /product               erofs   ro                                          logical,slotselect
 vendor_dlkm                                      /vendor_dlkm           erofs   ro                                          logical,slotselect
 system_dlkm                                      /system_dlkm           erofs   ro                                          logical,slotselect
-/dev/block/by-name/userdata                      /data                  f2fs    noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,inline_xattr,inline_data,fsync_mode=nobarrier,atgc latemount,wait,check,formattable
+/dev/block/by-name/userdata                      /data                  f2fs    noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,inline_xattr,inline_data,inlinecrypt,fsync_mode=nobarrier,atgc latemount,wait,quota,check,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption,reservedsize=128M,checkpoint=fs,formattable
 /dev/block/by-name/misc                          /misc                  emmc    defaults                                    defaults
