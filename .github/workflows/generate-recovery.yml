@@ -599,14 +599,16 @@ jobs:
           find "$OUT_PROD" -maxdepth 1 -type f \( -name '*.img' -o -name '*AERA*.zip' -o -name '*OrangeFox*.zip' -o -name '*PBRP*.zip' \) \
             -exec cp -v {} "$HOME/forge_release/" \;
 
-          # Dual-ramdisk vendor_boot v4 repack via Android_boot_image_editor (Clean Stock PLATFORM + AERA RECOVERY)
+          # Dual-ramdisk vendor_boot v4 repack via AOSP mkbootimg.py (Clean Stock PLATFORM + AERA RECOVERY)
           STOCK_TPL="$SRC_DIR/${{ needs.generate-tree.outputs.device_path }}/prebuilt/stock_vendor_boot"
-          if [ "$TARGET" = "vendorboot" ] && [ -d "$STOCK_TPL" ] && [ -f "$OUT_PROD/vendor_boot.img" ]; then
-            echo "[forge] Packing dual-ramdisk vendor_boot v4 via Android_boot_image_editor..."
+          if [ "$TARGET" = "vendorboot" ] && [ -f "$STOCK_TPL/ramdisk.1.lz4" ] && [ -f "$OUT_PROD/vendor_boot.img" ]; then
+            echo "[forge] Packing dual-ramdisk vendor_boot v4 via mkbootimg.py..."
             UNPACK_PY="$SRC_DIR/system/tools/mkbootimg/unpack_bootimg.py"
+            MKBOOT_PY="$SRC_DIR/system/tools/mkbootimg/mkbootimg.py"
+            AVBTOOL_PY="$SRC_DIR/external/avb/avbtool.py"
             LZ4_BIN="$(command -v lz4 || echo "$SRC_DIR/prebuilts/build-tools/linux-x86/bin/lz4")"
 
-            rm -rf /tmp/forge_built_vb /tmp/abie
+            rm -rf /tmp/forge_built_vb
             mkdir -p /tmp/forge_built_vb
             python3 "$UNPACK_PY" --boot_img "$OUT_PROD/vendor_boot.img" --out /tmp/forge_built_vb
             BUILT_REC="$(find /tmp/forge_built_vb -maxdepth 1 -name 'vendor_ramdisk*' | sort | tail -n1)"
@@ -617,49 +619,37 @@ jobs:
                 BUILT_REC="/tmp/forge_built_vb/ramdisk.2.lz4"
               fi
 
-              git clone --depth=1 -b master https://github.com/cfig/Android_boot_image_editor.git /tmp/abie
-              mkdir -p /tmp/abie/build/unzip_boot
-              cp -f "$STOCK_TPL"/* /tmp/abie/build/unzip_boot/
-              cp -f "$STOCK_TPL/ramdisk.1.lz4" /tmp/abie/build/unzip_boot/ramdisk.img.lz4
-              cp -f /tmp/forge_stock/vendor_boot.img /tmp/abie/vendor_boot.img
-              cp -f "$BUILT_REC" /tmp/abie/build/unzip_boot/ramdisk.2.lz4
+              OUT_DUAL="$HOME/forge_release/vendor_boot_${FLAVOR}_stock_patched.img"
+              python3 "$MKBOOT_PY" \
+                --header_version 4 \
+                --pagesize 0x00001000 \
+                --base 0x00000000 \
+                --kernel_offset 0x00008000 \
+                --ramdisk_offset 0x05400000 \
+                --tags_offset 0x00000100 \
+                --dtb_offset 0x01f00000 \
+                --vendor_cmdline "console=ttyS1,115200n8 androidboot.selinux=permissive bootconfig" \
+                --dtb "$STOCK_TPL/dtb" \
+                --vendor_bootconfig "$STOCK_TPL/bootconfig" \
+                --ramdisk_type PLATFORM \
+                --ramdisk_name "" \
+                --vendor_ramdisk_fragment "$STOCK_TPL/ramdisk.1.lz4" \
+                --ramdisk_type RECOVERY \
+                --ramdisk_name "recovery" \
+                --vendor_ramdisk_fragment "$BUILT_REC" \
+                --vendor_boot "$OUT_DUAL"
 
-              python3 -c '
-          import json
-          from pathlib import Path
-          vj_path = Path("/tmp/abie/build/unzip_boot/vendor_boot.json")
-          vj = json.loads(vj_path.read_text(encoding="utf-8"))
-          r1_sz = Path("/tmp/abie/build/unzip_boot/ramdisk.1.lz4").stat().st_size
-          r2_sz = Path("/tmp/abie/build/unzip_boot/ramdisk.2.lz4").stat().st_size
-          vj["info"]["cmdline"] = "console=ttyS1,115200n8 androidboot.selinux=permissive bootconfig"
-          vj["ramdisk"]["size"] = r1_sz + r2_sz
-          vj["ramdisk_table"]["size"] = 216
-          vj["ramdisk_table"]["ramdidks"] = [
-              {"size": r1_sz, "offset": 0, "type": "PLATFORM", "name": "", "boardId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==", "boardIdStr": "", "file": "build/unzip_boot/ramdisk.1.lz4"},
-              {"size": r2_sz, "offset": r1_sz, "type": "RECOVERY", "name": "recovery", "boardId": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==", "boardIdStr": "", "file": "build/unzip_boot/ramdisk.2.lz4"}
-          ]
-          vj_path.write_text(json.dumps(vj, indent=2), encoding="utf-8")
-          print(f"[forge] Updated vendor_boot.json: PLATFORM={r1_sz} + RECOVERY={r2_sz}")
-          '
-
-              (
-                cd /tmp/abie
-                ./gradlew pack
-              )
-
-              PACKED_IMG=""
-              for cand in /tmp/abie/vendor_boot.img.signed /tmp/abie/vendor_boot.img; do
-                [ -f "$cand" ] && { PACKED_IMG="$cand"; break; }
-              done
-
-              if [ -n "$PACKED_IMG" ]; then
-                cp -f "$PACKED_IMG" "$HOME/forge_release/vendor_boot_${FLAVOR}_stock_patched.img"
-                cp -f "$BUILT_REC" "$HOME/forge_release/recovery_ramdisk_${FLAVOR}.lz4"
-                echo "[forge] Built dual-ramdisk vendor_boot_${FLAVOR}_stock_patched.img ($(stat -c%s "$PACKED_IMG") bytes)!"
-              else
-                echo "::error::Android_boot_image_editor failed to produce vendor_boot.img"
-                exit 1
+              if [ -f "$AVBTOOL_PY" ] && [ -f "$SRC_DIR/external/avb/test/data/testkey_rsa2048.pem" ]; then
+                python3 "$AVBTOOL_PY" add_hash_footer \
+                  --image "$OUT_DUAL" \
+                  --partition_name vendor_boot \
+                  --partition_size 104857600 \
+                  --key "$SRC_DIR/external/avb/test/data/testkey_rsa2048.pem" \
+                  --algorithm SHA256_RSA2048
               fi
+
+              cp -f "$BUILT_REC" "$HOME/forge_release/recovery_ramdisk_${FLAVOR}.lz4"
+              echo "[forge] Built dual-ramdisk vendor_boot_${FLAVOR}_stock_patched.img ($(stat -c%s "$OUT_DUAL") bytes)!"
             else
               echo "::error::Built recovery ramdisk fragment not found!"
               exit 1
