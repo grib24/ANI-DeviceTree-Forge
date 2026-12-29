@@ -1,17 +1,15 @@
-# Generated & live-patched by ANI-DeviceTree-Forge
-# Device: realme RMX3930 (re6054) | Layout: A/B
-# Goal: Boot + Touch + ADB + OTG/SD + Flashing.
-# NOTE: FBE /data decryption flags are preserved as comments below for manual bringup.
-#
-# <src>                                         <mnt_point>            <type>  <mnt_flags>                                 <fs_mgr_flags>
-/dev/block/by-name/cache                         /cache                 f2fs    noatime,nosuid,nodev,discard                wait,check,formattable
-/dev/block/by-name/metadata                      /metadata              f2fs    nodev,noatime,nosuid                        wait,formattable,first_stage_mount,check
-system                                           /system                erofs   ro                                          wait,logical,first_stage_mount,slotselect
-system_ext                                       /system_ext            erofs   ro                                          wait,logical,first_stage_mount,slotselect
-vendor                                           /vendor                erofs   ro                                          wait,logical,first_stage_mount,slotselect
-odm                                              /odm                   erofs   ro                                          wait,logical,first_stage_mount,slotselect
-product                                          /product               erofs   ro                                          wait,logical,first_stage_mount,slotselect
-vendor_dlkm                                      /vendor_dlkm           erofs   ro                                          wait,logical,first_stage_mount,slotselect
-system_dlkm                                      /system_dlkm           erofs   ro                                          wait,logical,first_stage_mount,slotselect
-/dev/block/by-name/userdata                      /data                  f2fs    noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,inline_xattr,inline_data,inlinecrypt,fsync_mode=nobarrier,atgc latemount,wait,check,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption,formattable
-/dev/block/by-name/misc                          /misc                  emmc    defaults                                    defaults
+# Logical partitions (Super)
+system          /system_root    auto    ro                                  wait,logical,slotselect
+system_ext      /system_ext     auto    ro                                  wait,logical,slotselect
+vendor          /vendor         auto    ro                                  wait,logical,slotselect
+odm             /odm            auto    ro                                  wait,logical,slotselect
+product         /product        auto    ro                                  wait,logical,slotselect
+vendor_dlkm     /vendor_dlkm     auto    ro                                  wait,logical,slotselect
+system_dlkm     /system_dlkm     auto    ro                                  wait,logical,slotselect
+
+# Core partitions (exact flags from stock fstab.ums9230_latte)
+/dev/block/by-name/metadata     /metadata   f2fs    nodev,noatime,nosuid                                                                                                                            wait,formattable,check
+/dev/block/by-name/userdata     /data       f2fs    noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,inline_xattr,inline_data,inlinecrypt,fsync_mode=nobarrier,atgc                      latemount,wait,quota,check,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption,reservedsize=128M,checkpoint=fs,formattable
+/dev/block/by-name/cache        /cache      f2fs    noatime,nosuid,nodev,discard                                                                                                                    wait,check,formattable
+/dev/block/by-name/misc         /misc       emmc    defaults                                                                                                                                        defaults
+/dev/block/by-name/my_preload   /my_preload ext4    noatime,nosuid,nodev                                                                                                                    wait,check,nofail

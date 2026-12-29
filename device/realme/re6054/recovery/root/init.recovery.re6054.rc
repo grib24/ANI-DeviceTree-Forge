@@ -2,6 +2,7 @@
 import /init.recovery.wifi.rc
 
 on init
+    setprop ro.vendor.tee.gpapi.support true
     setprop sys.usb.configfs 1
     setprop sys.usb.controller musb-hdrc.1.auto
 
@@ -26,10 +27,25 @@ service recovery /system/bin/recovery
     seclabel u:r:recovery:s0
     user root
 
+service aera-boot-hal /tmp/vend/bin/hw/vendor.sprd.hardware.boot@1.2-service
+    disabled
+    user root
+    group root
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
+    seclabel u:r:recovery:s0
+
 service aera-allocator /tmp/vend/bin/hw/android.hardware.graphics.allocator@4.0-service
     disabled
     user root
     group root
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
+    seclabel u:r:recovery:s0
+
+service aera-health-service /tmp/vend/bin/hw/android.hardware.health-service.example
+    disabled
+    user root
+    group root
+    capabilities WAKE_ALARM
     setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
     seclabel u:r:recovery:s0
 
@@ -38,6 +54,7 @@ service aera-sprd-rpmb /tmp/vend/bin/sprdstorageproxyd -f rpmb -d /dev/trusty-ip
     oneshot
     user root
     group root
+    setenv LD_PRELOAD /system/lib64/libbase.so
     setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
     seclabel u:r:recovery:s0
 
@@ -45,6 +62,7 @@ service aera-sprd-ns /tmp/vend/bin/sprdstorageproxyd -f ns -d /dev/trusty-ipc-de
     disabled
     user root
     group root
+    setenv LD_PRELOAD /system/lib64/libbase.so
     setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
     seclabel u:r:recovery:s0
 
@@ -53,6 +71,15 @@ service aera-sprd-prodnv /tmp/vend/bin/sprdstorageproxyd -f prodnv -d /dev/trust
     oneshot
     user root
     group root
+    setenv LD_PRELOAD /system/lib64/libbase.so
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
+    seclabel u:r:recovery:s0
+
+service aera-sprd-teens /tmp/vend/bin/sprdstorageproxyd -f teens -d /dev/trusty-ipc-dev0 -p /tmp/tee_ss
+    disabled
+    user root
+    group root
+    setenv LD_PRELOAD /system/lib64/libbase.so
     setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
     seclabel u:r:recovery:s0
 
@@ -74,13 +101,5 @@ service aera-gatekeeper-unisoc /tmp/vend/bin/hw/android.hardware.gatekeeper@1.0-
     disabled
     user root
     group root
-    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
-    seclabel u:r:recovery:s0
-
-service aera-health-service /tmp/vend/bin/hw/android.hardware.health-service.example
-    disabled
-    user root
-    group root
-    capabilities WAKE_ALARM
     setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
     seclabel u:r:recovery:s0

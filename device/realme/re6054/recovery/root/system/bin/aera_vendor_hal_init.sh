@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Unisoc ums9230 (eMMC) RAM-staged RO-/vendor GPU (Mali-G57 allocator@4.0) & Trusty FBE HAL bringup
+# Unisoc ums9230 (eMMC) RAM-staged RO-/vendor GPU (Mali-G57 allocator@4.0), Boot@1.2 & Trusty FBE HAL bringup
 
 echo "aera_vendor_hal_init: starting on slot $(getprop ro.boot.slot_suffix)" > /dev/kmsg
 SLOT="$(getprop ro.boot.slot_suffix)"
@@ -20,7 +20,7 @@ DSRC="/tmp/vdlkm_src"
 VRAM="/tmp/vend"
 
 mkdir -p "$VSRC" "$DSRC" "$VRAM/bin/hw" "$VRAM/lib64/egl" "$VRAM/lib64/hw" \
-    /tmp/mlib /tmp/ss /tmp/prodnv_ss /mnt/vendor/persist /mnt/vendor/productinfo \
+    /tmp/mlib /tmp/ss /tmp/tee_ss /tmp/prodnv_ss /mnt/vendor/persist /mnt/vendor/productinfo \
     /vendor/bin/hw /vendor/lib64/egl /vendor/lib64/hw /vendor/firmware /vendor/etc/vintf/manifest /data/vendor/gpu
 
 VEND_MOUNTED=0
@@ -60,6 +60,7 @@ if [ -d "$VSRC/bin/hw" ]; then
     for hbin in \
         android.hardware.graphics.allocator@4.0-service \
         android.hardware.health-service.example \
+        vendor.sprd.hardware.boot@1.2-service \
         vendor.sprd.hardware.trusty-service \
         android.hardware.security.keymint@2.0-unisoc.service.trusty \
         android.hardware.gatekeeper@1.0-service.trusty; do
@@ -86,7 +87,7 @@ if [ -d "$VSRC/lib64" ]; then
         rel="${f#$VSRC/lib64/}"
         cp -f "$f" "$VRAM/lib64/$rel" 2>/dev/null || true
     done
-    for f in "$VSRC"/lib64/hw/*mapper*.so "$VSRC"/lib64/hw/*gralloc*.so "$VSRC"/lib64/hw/*allocator*.so "$VSRC"/lib64/hw/*gatekeeper*.so "$VSRC"/lib64/hw/*trusty*.so; do
+    for f in "$VSRC"/lib64/hw/*mapper*.so "$VSRC"/lib64/hw/*gralloc*.so "$VSRC"/lib64/hw/*allocator*.so "$VSRC"/lib64/hw/*gatekeeper*.so "$VSRC"/lib64/hw/*trusty*.so "$VSRC"/lib64/hw/*bootctrl*.so; do
         [ -f "$f" ] || continue
         cp -f "$f" "$VRAM/lib64/hw/$(basename "$f")" 2>/dev/null || true
     done
@@ -125,19 +126,32 @@ if [ -d "$VRAM/lib64" ]; then
     done
 fi
 
+# Симлинк ключа шифрования метаданных Android 16 (как в рабочем TWRP 14.1)
+if [ -e /dev/block/by-name/metadata ]; then
+    grep -q " /metadata " /proc/mounts || mount -t f2fs -o nodev,noatime,nosuid /dev/block/by-name/metadata /metadata 2>/dev/null || true
+    if [ -d /metadata/vold/metadata_encryption ]; then
+        mkdir -p /metadata/vold/metadata_encryption/default
+        chmod 0700 /metadata/vold/metadata_encryption/default
+        [ -e /metadata/vold/metadata_encryption/key ] && ln -sf /metadata/vold/metadata_encryption/key /metadata/vold/metadata_encryption/default/key
+    fi
+fi
+
 [ -x "$VRAM/bin/hw/android.hardware.graphics.allocator@4.0-service" ] && start aera-allocator
 [ -x "$VRAM/bin/hw/android.hardware.health-service.example" ] && start aera-health-service
+[ -x "$VRAM/bin/hw/vendor.sprd.hardware.boot@1.2-service" ] && start aera-boot-hal
 
 if [ -e /dev/trusty-ipc-dev0 ] && [ -x "$VRAM/bin/sprdstorageproxyd" ]; then
     start aera-sprd-rpmb
     start aera-sprd-ns
     start aera-sprd-prodnv
+    start aera-sprd-teens
     sleep 1
     [ -x "$VRAM/bin/hw/vendor.sprd.hardware.trusty-service" ] && start aera-trusty-service
     sleep 1
     [ -x "$VRAM/bin/hw/android.hardware.security.keymint@2.0-unisoc.service.trusty" ] && start aera-keymint-unisoc
     [ -x "$VRAM/bin/hw/android.hardware.gatekeeper@1.0-service.trusty" ] && start aera-gatekeeper-unisoc
     sleep 1
+    setprop crypto.ready 1
     restart keystore2 2>/dev/null || start keystore2 2>/dev/null || true
 fi
 

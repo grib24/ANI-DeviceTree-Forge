@@ -24,7 +24,7 @@ AERA_ENABLE_WLAN := 1
 OF_ENABLE_WLAN := 1
 # Bundle AERA prebuilt busybox (required for Wi-Fi connection test ping + HTTPS wget in Plugin Store / Updater / Fonts)
 AERA_USE_BUSYBOX_BINARY := 1
-AERA_USE_AIDL_BOOT_CONTROL := 1
+# AERA_USE_AIDL_BOOT_CONTROL := 1 (using vendor.sprd.hardware.boot@1.2-service)
 AERA_FORCE_DATA_FORMAT_F2FS := 1
 AERA_UNBIND_SDCARD_F2FS := 1
 AERA_DYNAMIC_FULL_SIZE := 7969177600
