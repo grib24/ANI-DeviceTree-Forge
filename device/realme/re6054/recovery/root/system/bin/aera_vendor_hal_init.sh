@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Unisoc ums9230 (eMMC) RAM-staged RO-/vendor GPU & Trusty FBE HAL bringup
+# Unisoc ums9230 (eMMC) RAM-staged RO-/vendor GPU (Mali-G57 allocator@4.0) & Trusty FBE HAL bringup
 
 SLOT="$(getprop ro.boot.slot_suffix)"
 [ -z "$SLOT" ] && SLOT="_a"
@@ -52,7 +52,9 @@ fi
 
 if [ -d "$VSRC/bin/hw" ]; then
     for hbin in \
-        android.hardware.graphics.allocator-V2-service \
+        android.hardware.graphics.allocator@4.0-service \
+        android.hardware.health-service.example \
+        vendor.sprd.hardware.trusty-service \
         android.hardware.security.keymint@2.0-unisoc.service.trusty \
         android.hardware.gatekeeper@1.0-service.trusty; do
         if [ -f "$VSRC/bin/hw/$hbin" ]; then
@@ -60,17 +62,11 @@ if [ -d "$VSRC/bin/hw" ]; then
             chmod 0755 "$VRAM/bin/hw/$hbin" 2>/dev/null || true
         fi
     done
-    for abin in "$VSRC"/bin/hw/*graphics.allocator* "$VSRC"/bin/hw/*display.allocator*; do
-        [ -f "$abin" ] || continue
-        abn="$(basename "$abin")"
-        if [ ! -f "$VRAM/bin/hw/$abn" ]; then
-            cp -f "$abin" "$VRAM/bin/hw/$abn" 2>/dev/null || true
-            chmod 0755 "$VRAM/bin/hw/$abn" 2>/dev/null || true
-        fi
-    done
 fi
 
 for xml in \
+    android.hardware.health-service.example.xml \
+    trusty-default.xml \
     android.hardware.security.keymint@2.0-unisoc.service.trusty.xml \
     android.hardware.gatekeeper@1.0-service.trusty.xml; do
     if [ -f "$VSRC/etc/vintf/manifest/$xml" ]; then
@@ -84,7 +80,7 @@ if [ -d "$VSRC/lib64" ]; then
         rel="${f#$VSRC/lib64/}"
         cp -f "$f" "$VRAM/lib64/$rel" 2>/dev/null || true
     done
-    for f in "$VSRC"/lib64/hw/*mapper*.so "$VSRC"/lib64/hw/*gralloc*.so "$VSRC"/lib64/hw/*allocator*.so "$VSRC"/lib64/hw/*gatekeeper*.so; do
+    for f in "$VSRC"/lib64/hw/*mapper*.so "$VSRC"/lib64/hw/*gralloc*.so "$VSRC"/lib64/hw/*allocator*.so "$VSRC"/lib64/hw/*gatekeeper*.so "$VSRC"/lib64/hw/*trusty*.so; do
         [ -f "$f" ] || continue
         cp -f "$f" "$VRAM/lib64/hw/$(basename "$f")" 2>/dev/null || true
     done
@@ -116,10 +112,6 @@ if [ -d "$VRAM/lib64" ]; then
         b="$(basename "$f")"
         [ -e "/system/lib64/$b" ] || [ -e "/vendor/lib64/$b" ] || ln -sf "$f" "/vendor/lib64/$b"
     done
-    if [ ! -e "$VRAM/lib64/egl/libEGL_adreno.so" ] && [ -f "$VRAM/lib64/egl/libGLES_mali.so" ]; then
-        ln -sf "$VRAM/lib64/egl/libGLES_mali.so" "$VRAM/lib64/egl/libEGL_adreno.so"
-        [ -e "$VRAM/lib64/egl/libGLESv2_adreno.so" ] || ln -sf "$VRAM/lib64/egl/libGLES_mali.so" "$VRAM/lib64/egl/libGLESv2_adreno.so"
-    fi
     for f in "$VRAM"/lib64/egl/*.so "$VRAM"/lib64/hw/*.so; do
         [ -e "$f" ] || continue
         rel="${f#$VRAM/lib64/}"
@@ -127,12 +119,15 @@ if [ -d "$VRAM/lib64" ]; then
     done
 fi
 
-[ -x "$VRAM/bin/hw/android.hardware.graphics.allocator-V2-service" ] && start aera-allocator
+[ -x "$VRAM/bin/hw/android.hardware.graphics.allocator@4.0-service" ] && start aera-allocator
+[ -x "$VRAM/bin/hw/android.hardware.health-service.example" ] && start aera-health-service
 
 if [ -e /dev/trusty-ipc-dev0 ] && [ -x "$VRAM/bin/sprdstorageproxyd" ]; then
     start aera-sprd-rpmb
     start aera-sprd-ns
     start aera-sprd-prodnv
+    sleep 1
+    [ -x "$VRAM/bin/hw/vendor.sprd.hardware.trusty-service" ] && start aera-trusty-service
     sleep 1
     [ -x "$VRAM/bin/hw/android.hardware.security.keymint@2.0-unisoc.service.trusty" ] && start aera-keymint-unisoc
     [ -x "$VRAM/bin/hw/android.hardware.gatekeeper@1.0-service.trusty" ] && start aera-gatekeeper-unisoc

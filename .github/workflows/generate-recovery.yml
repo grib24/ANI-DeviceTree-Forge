@@ -648,14 +648,17 @@ jobs:
                   --algorithm SHA256_RSA2048
               fi
 
-              cp -f "$BUILT_REC" "$HOME/forge_release/recovery_ramdisk_${FLAVOR}.lz4"
-              echo "[forge] Built dual-ramdisk vendor_boot_${FLAVOR}_stock_patched.img ($(stat -c%s "$OUT_DUAL") bytes)!"
+              mv -f "$OUT_DUAL" "/tmp/vendor_boot_${FLAVOR}_stock_patched.img"
+              rm -rf "$HOME/forge_release"/*
+              mv -f "/tmp/vendor_boot_${FLAVOR}_stock_patched.img" "$OUT_DUAL"
+              echo "[forge] Clean release: kept ONLY dual-ramdisk vendor_boot_${FLAVOR}_stock_patched.img ($(stat -c%s "$OUT_DUAL") bytes)!"
             else
               echo "::error::Built recovery ramdisk fragment not found!"
               exit 1
             fi
+          else
+            cp -f "$SRC_DIR/${{ needs.generate-tree.outputs.device_path }}/FORGE_REPORT.md" "$HOME/forge_release/" 2>/dev/null || true
           fi
-          cp -f "$SRC_DIR/${{ needs.generate-tree.outputs.device_path }}/FORGE_REPORT.md" "$HOME/forge_release/" 2>/dev/null || true
           ls -lh "$HOME/forge_release"
           if [ "$ENABLE_CCACHE" = "true" ]; then
             echo "[forge] ccache statistics:"

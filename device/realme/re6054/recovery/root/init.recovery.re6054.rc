@@ -12,7 +12,7 @@ on post-fs
 on boot
     start aera-usb-ensure
 
-service aera-usb-ensure /system/bin/sh -c "sleep 5; s=$(getprop sys.usb.state); if [ x$s != xadb ] && [ x$s != xmtp,adb ]; then setprop sys.usb.config none; sleep 1; setprop sys.usb.config adb; fi"
+service aera-usb-ensure /system/bin/sh -c "sleep 3; s=$(getprop sys.usb.state); if [ x$s != xadb ] && [ x$s != xmtp,adb ]; then setprop sys.usb.config none; sleep 1; setprop sys.usb.config adb; fi"
     disabled
     oneshot
     user root
@@ -26,7 +26,7 @@ service recovery /system/bin/recovery
     seclabel u:r:recovery:s0
     user root
 
-service aera-allocator /tmp/vend/bin/hw/android.hardware.graphics.allocator-V2-service
+service aera-allocator /tmp/vend/bin/hw/android.hardware.graphics.allocator@4.0-service
     disabled
     user root
     group root
@@ -56,6 +56,13 @@ service aera-sprd-prodnv /tmp/vend/bin/sprdstorageproxyd -f prodnv -d /dev/trust
     setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
     seclabel u:r:recovery:s0
 
+service aera-trusty-service /tmp/vend/bin/hw/vendor.sprd.hardware.trusty-service
+    disabled
+    user root
+    group root
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
+    seclabel u:r:recovery:s0
+
 service aera-keymint-unisoc /tmp/vend/bin/hw/android.hardware.security.keymint@2.0-unisoc.service.trusty
     disabled
     user root
@@ -67,5 +74,13 @@ service aera-gatekeeper-unisoc /tmp/vend/bin/hw/android.hardware.gatekeeper@1.0-
     disabled
     user root
     group root
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
+    seclabel u:r:recovery:s0
+
+service aera-health-service /tmp/vend/bin/hw/android.hardware.health-service.example
+    disabled
+    user root
+    group root
+    capabilities WAKE_ALARM
     setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
     seclabel u:r:recovery:s0
