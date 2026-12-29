@@ -1,8 +1,14 @@
 #!/system/bin/sh
 # Unisoc ums9230 (eMMC) RAM-staged RO-/vendor GPU (Mali-G57 allocator@4.0) & Trusty FBE HAL bringup
 
+echo "aera_vendor_hal_init: starting on slot $(getprop ro.boot.slot_suffix)" > /dev/kmsg
 SLOT="$(getprop ro.boot.slot_suffix)"
 [ -z "$SLOT" ] && SLOT="_a"
+
+for i in 1 2 3 4 5 6 7 8 9 10; do
+    [ -e /dev/block/by-name/super ] && break
+    sleep 0.5
+done
 
 if [ -x /system/bin/lptools ]; then
     [ -e "/dev/block/mapper/vendor${SLOT}" ] || /system/bin/lptools map "vendor${SLOT}" >/dev/null 2>&1 || true
@@ -135,4 +141,5 @@ if [ -e /dev/trusty-ipc-dev0 ] && [ -x "$VRAM/bin/sprdstorageproxyd" ]; then
     restart keystore2 2>/dev/null || start keystore2 2>/dev/null || true
 fi
 
+echo "aera_vendor_hal_init: finished (VEND_MOUNTED=$VEND_MOUNTED)" > /dev/kmsg
 exit 0
