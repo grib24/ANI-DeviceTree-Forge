@@ -1,3 +1,6 @@
+# Unified AOSP Recovery init for realme RMX3930 (ums9230_latte / re6054)
+import /init.recovery.wifi.rc
+
 service create_splloader_dual_slot_byname_path /system/bin/create_splloader_dual_slot_byname_path.sh
     user root
     group root system
@@ -10,7 +13,22 @@ on early-init
 
 on init
     write /sys/fs/selinux/enforce 0
+    setprop ro.vendor.tee.gpapi.support true
     start create_splloader_dual_slot_byname_path
+    start aera-logdump
+
+on fs
+    wait /dev/block/by-name/userdata 5
+    wait /dev/block/by-name/cache 5
+
+on post-fs-data
+    start hwservicemanager
+
+on boot
+    write /sys/block/mmcblk0boot0/force_ro 0
+    write /sys/block/mmcblk0boot1/force_ro 0
+
+    # USB ConfigFS setup after musb_sprd.ko is loaded
     setprop sys.usb.configfs 1
     setprop sys.usb.controller musb-hdrc.1.auto
     mount configfs none /config
@@ -37,15 +55,6 @@ on init
     mkdir /dev/usb-ffs/fastboot 0770 system system
     mount functionfs fastboot /dev/usb-ffs/fastboot rmode=0770,fmode=0660,uid=1000,gid=1000
 
-on fs
-    wait /dev/block/by-name/userdata 5
-    wait /dev/block/by-name/cache 5
-
-on boot
-    write /sys/block/mmcblk0boot0/force_ro 0
-    write /sys/block/mmcblk0boot1/force_ro 0
-    setprop sys.usb.configfs 1
-    setprop sys.usb.controller musb-hdrc.1.auto
     setprop sys.usb.config none
     setprop sys.usb.config adb
 
@@ -100,6 +109,12 @@ on property:sys.usb.configfs=1 && property:sys.usb.ffs.ready=1 && property:sys.u
     symlink /config/usb_gadget/g1/functions/ffs.fastboot /config/usb_gadget/g1/configs/b.1/f1
     write /config/usb_gadget/g1/UDC ${sys.usb.controller}
     setprop sys.usb.state ${sys.usb.config}
+
+service aera-logdump /system/bin/sh -c "while [ ! -e /dev/block/mmcblk0p49 ]; do sleep 0.2; done; mkdir -p /mnt/bb; mount -t f2fs /dev/block/mmcblk0p49 /mnt/bb; mkdir -p /mnt/bb/aera_log; rm -f /mnt/bb/aera_log/kmsg.txt /mnt/bb/aera_log/recovery.log; cat /proc/kmsg > /mnt/bb/aera_log/kmsg.txt & while true; do [ -f /tmp/recovery.log ] && cp -f /tmp/recovery.log /mnt/bb/aera_log/recovery.log; sync; sleep 1; done"
+    disabled
+    user root
+    group root
+    seclabel u:r:recovery:s0
 
 service adbd /system/bin/adbd --device_banner=recovery
     override
