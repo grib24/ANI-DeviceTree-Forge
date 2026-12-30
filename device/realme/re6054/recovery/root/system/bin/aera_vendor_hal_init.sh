@@ -1,19 +1,32 @@
 #!/system/bin/sh
-# Unisoc ums9230 (eMMC) RAM-staged RO-/vendor GPU (Mali-G57 allocator@4.0), Boot@1.2 & Trusty FBE HAL bringup
-
 echo "aera_vendor_hal_init: starting on slot $(getprop ro.boot.slot_suffix)" > /dev/kmsg
 SLOT="$(getprop ro.boot.slot_suffix)"
 [ -z "$SLOT" ] && SLOT="_a"
 
-for i in 1 2 3 4 5 6 7 8 9 10; do
-    [ -e /dev/block/by-name/super ] && break
+for i in $(seq 1 20); do
+    [ -e "/dev/block/by-name/vendor" ] || [ -e "/dev/block/mapper/vendor${SLOT}" ] || [ -e "/dev/block/by-name/super" ] && break
     sleep 0.5
 done
 
-if [ -x /system/bin/lptools ]; then
-    [ -e "/dev/block/mapper/vendor${SLOT}" ] || /system/bin/lptools map "vendor${SLOT}" >/dev/null 2>&1 || true
-    [ -e "/dev/block/mapper/vendor_dlkm${SLOT}" ] || /system/bin/lptools map "vendor_dlkm${SLOT}" >/dev/null 2>&1 || true
+if [ ! -e "/dev/block/by-name/vendor" ] && [ ! -e "/dev/block/mapper/vendor${SLOT}" ] && [ -x /system/bin/lptools ]; then
+    /system/bin/lptools map "vendor${SLOT}" >/dev/null 2>&1 || true
+    /system/bin/lptools map "vendor_dlkm${SLOT}" >/dev/null 2>&1 || true
 fi
+
+for i in $(seq 1 10); do
+    [ -e "/dev/block/by-name/vendor" ] || [ -e "/dev/block/mapper/vendor${SLOT}" ] && break
+    sleep 0.5
+done
+
+VDEV=""
+for cand in "/dev/block/by-name/vendor" "/dev/block/bootdevice/by-name/vendor" "/dev/block/mapper/vendor${SLOT}" "/dev/block/mapper/vendor"; do
+    [ -e "$cand" ] && VDEV="$cand" && break
+done
+
+DDEV=""
+for cand in "/dev/block/by-name/vendor_dlkm" "/dev/block/bootdevice/by-name/vendor_dlkm" "/dev/block/mapper/vendor_dlkm${SLOT}" "/dev/block/mapper/vendor_dlkm"; do
+    [ -e "$cand" ] && DDEV="$cand" && break
+done
 
 VSRC="/tmp/vend_src"
 DSRC="/tmp/vdlkm_src"
@@ -25,12 +38,8 @@ mkdir -p "$VSRC" "$DSRC" "$VRAM/bin/hw" "$VRAM/lib64/egl" "$VRAM/lib64/hw" \
 
 VEND_MOUNTED=0
 VDLKM_MOUNTED=0
-if [ -e "/dev/block/mapper/vendor${SLOT}" ] && ! grep -q " $VSRC " /proc/mounts; then
-    mount -o ro "/dev/block/mapper/vendor${SLOT}" "$VSRC" 2>/dev/null && VEND_MOUNTED=1
-fi
-if [ -e "/dev/block/mapper/vendor_dlkm${SLOT}" ] && ! grep -q " $DSRC " /proc/mounts; then
-    mount -o ro "/dev/block/mapper/vendor_dlkm${SLOT}" "$DSRC" 2>/dev/null && VDLKM_MOUNTED=1
-fi
+[ -n "$VDEV" ] && ! grep -q " $VSRC " /proc/mounts && mount -o ro "$VDEV" "$VSRC" 2>/dev/null && VEND_MOUNTED=1
+[ -n "$DDEV" ] && ! grep -q " $DSRC " /proc/mounts && mount -o ro "$DDEV" "$DSRC" 2>/dev/null && VDLKM_MOUNTED=1
 
 if [ -d "$VSRC/firmware" ]; then
     for f in "$VSRC"/firmware/mali_csffw*.bin; do
@@ -43,10 +52,7 @@ fi
 if [ ! -e /dev/mali0 ] && [ -d "$DSRC/lib/modules" ]; then
     for m in mali_kbase.ko bifrost_kbase.ko; do
         for p in "$DSRC"/lib/modules/"$m" "$DSRC"/lib/modules/*/"$m"; do
-            if [ -f "$p" ]; then
-                insmod "$p" 2>/dev/null || true
-                break
-            fi
+            [ -f "$p" ] && insmod "$p" 2>/dev/null && break
         done
     done
 fi
@@ -57,13 +63,7 @@ if [ -f "$VSRC/bin/sprdstorageproxyd" ]; then
 fi
 
 if [ -d "$VSRC/bin/hw" ]; then
-    for hbin in \
-        android.hardware.graphics.allocator@4.0-service \
-        android.hardware.health-service.example \
-        vendor.sprd.hardware.boot@1.2-service \
-        vendor.sprd.hardware.trusty-service \
-        android.hardware.security.keymint@2.0-unisoc.service.trusty \
-        android.hardware.gatekeeper@1.0-service.trusty; do
+    for hbin in android.hardware.graphics.allocator@4.0-service android.hardware.health-service.example vendor.sprd.hardware.boot@1.2-service vendor.sprd.hardware.trusty-service android.hardware.security.keymint@2.0-unisoc.service.trusty android.hardware.gatekeeper@1.0-service.trusty; do
         if [ -f "$VSRC/bin/hw/$hbin" ]; then
             cp -f "$VSRC/bin/hw/$hbin" "$VRAM/bin/hw/$hbin" 2>/dev/null || true
             chmod 0755 "$VRAM/bin/hw/$hbin" 2>/dev/null || true
@@ -71,21 +71,14 @@ if [ -d "$VSRC/bin/hw" ]; then
     done
 fi
 
-for xml in \
-    android.hardware.health-service.example.xml \
-    trusty-default.xml vendor.sprd.hardware.boot@1.2.xml \
-    android.hardware.security.keymint@2.0-unisoc.service.trusty.xml \
-    android.hardware.gatekeeper@1.0-service.trusty.xml; do
-    if [ -f "$VSRC/etc/vintf/manifest/$xml" ]; then
-        cp -f "$VSRC/etc/vintf/manifest/$xml" "/vendor/etc/vintf/manifest/$xml" 2>/dev/null || true
-    fi
+for xml in android.hardware.health-service.example.xml trusty-default.xml vendor.sprd.hardware.boot@1.2.xml android.hardware.security.keymint@2.0-unisoc.service.trusty.xml android.hardware.gatekeeper@1.0-service.trusty.xml; do
+    [ -f "$VSRC/etc/vintf/manifest/$xml" ] && cp -f "$VSRC/etc/vintf/manifest/$xml" "/vendor/etc/vintf/manifest/$xml" 2>/dev/null || true
 done
 
 if [ -d "$VSRC/lib64" ]; then
     for f in "$VSRC"/lib64/*.so "$VSRC"/lib64/egl/*.so; do
         [ -f "$f" ] || continue
-        rel="${f#$VSRC/lib64/}"
-        cp -f "$f" "$VRAM/lib64/$rel" 2>/dev/null || true
+        cp -f "$f" "$VRAM/lib64/${f#$VSRC/lib64/}" 2>/dev/null || true
     done
     for f in "$VSRC"/lib64/hw/*mapper*.so "$VSRC"/lib64/hw/*gralloc*.so "$VSRC"/lib64/hw/*allocator*.so "$VSRC"/lib64/hw/*gatekeeper*.so "$VSRC"/lib64/hw/*trusty*.so "$VSRC"/lib64/hw/*bootctrl*.so; do
         [ -f "$f" ] || continue
@@ -97,10 +90,7 @@ if [ -f "$VSRC/build.prop" ] && [ -x /sbin/resetprop ]; then
     VREL="$(grep -m1 '^ro.vendor.build.version.release=' "$VSRC/build.prop" | cut -d= -f2)"
     VPATCH="$(grep -m1 '^ro.vendor.build.security_patch=' "$VSRC/build.prop" | cut -d= -f2)"
     [ -n "$VREL" ] && /sbin/resetprop ro.build.version.release "$VREL"
-    if [ -n "$VPATCH" ]; then
-        /sbin/resetprop ro.build.version.security_patch "$VPATCH"
-        /sbin/resetprop ro.vendor.build.security_patch "$VPATCH"
-    fi
+    [ -n "$VPATCH" ] && /sbin/resetprop ro.build.version.security_patch "$VPATCH" && /sbin/resetprop ro.vendor.build.security_patch "$VPATCH"
 fi
 
 [ "$VDLKM_MOUNTED" = "1" ] && (umount "$DSRC" 2>/dev/null || umount -l "$DSRC" 2>/dev/null || true)
@@ -113,7 +103,6 @@ if [ -d "$VRAM/lib64" ]; then
     [ -f /system/lib64/libbinder_ndk.so ] && ln -sf /system/lib64/libbinder_ndk.so /tmp/mlib/libbinder_ndk.so
     [ -f /system/lib64/libnativewindow.so ] && ln -sf /system/lib64/libnativewindow.so /tmp/mlib/libnativewindow.so
     [ -f /system/lib64/libnativewindow.so ] && ln -sf /system/lib64/libnativewindow.so /vendor/lib64/libnativewindow.so
-
     for f in "$VRAM"/lib64/*.so; do
         [ -f "$f" ] || continue
         b="$(basename "$f")"
@@ -126,7 +115,6 @@ if [ -d "$VRAM/lib64" ]; then
     done
 fi
 
-# Симлинк ключа шифрования метаданных Android 16 (как в рабочем TWRP 14.1)
 if [ -e /dev/block/by-name/metadata ]; then
     grep -q " /metadata " /proc/mounts || mount -t f2fs -o nodev,noatime,nosuid /dev/block/by-name/metadata /metadata 2>/dev/null || true
     if [ -d /metadata/vold/metadata_encryption ]; then
@@ -155,5 +143,5 @@ if [ -e /dev/trusty-ipc-dev0 ] && [ -x "$VRAM/bin/sprdstorageproxyd" ]; then
     restart keystore2 2>/dev/null || start keystore2 2>/dev/null || true
 fi
 
-echo "aera_vendor_hal_init: finished (VEND_MOUNTED=$VEND_MOUNTED)" > /dev/kmsg
+echo "aera_vendor_hal_init: finished (VEND_MOUNTED=$VEND_MOUNTED VDEV=$VDEV)" > /dev/kmsg
 exit 0

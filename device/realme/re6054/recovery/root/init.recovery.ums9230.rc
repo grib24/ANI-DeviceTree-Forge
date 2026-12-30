@@ -1,2 +1,0 @@
-# Platform fallback stub when kernel sets ro.hardware=ums9230
-import /init.recovery.re6054.rc
