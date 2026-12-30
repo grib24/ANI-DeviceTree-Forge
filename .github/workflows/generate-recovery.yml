@@ -1,4 +1,4 @@
-name: Generate Recovery Tree & Build (Mode 1)
+name: Generate Recovery
 
 on:
   workflow_dispatch:
@@ -261,15 +261,25 @@ jobs:
           free -h
 
       - name: Install Android Recovery Build Dependencies
+        timeout-minutes: 10
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq \
-            aria2 bc bison build-essential ccache cpio curl flex \
+          sudo sed -i 's|azure\.archive\.|archive.|g' /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
+          sudo apt-get -o Acquire::ForceIPv4=true \
+                       -o Acquire::http::Timeout="15" \
+                       -o Acquire::https::Timeout="15" \
+                       -o Acquire::Retries="3" \
+                       update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get \
+                       -o Acquire::ForceIPv4=true \
+                       -o Acquire::http::Timeout="15" \
+                       -o Acquire::Retries="3" \
+                       install -y -qq --no-install-recommends \
+            bc bison build-essential ccache cpio curl flex \
             g++-multilib gcc-multilib git git-lfs gnupg gperf \
-            imagemagick openjdk-17-jre-headless lib32ncurses5-dev lib32z1-dev liblz4-tool \
-            libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev \
-            libxml2 libxml2-utils lzop pngcrush python-is-python3 \
-            rsync schedtool squashfs-tools xsltproc zip zlib1g-dev
+            imagemagick lib32z1-dev liblz4-tool libssl-dev \
+            libxml2 libxml2-utils lzop python-is-python3 \
+            rsync squashfs-tools xsltproc zip zlib1g-dev
+
           mkdir -p "$HOME/bin"
           curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
           chmod +x "$HOME/bin/repo"
@@ -708,28 +718,28 @@ jobs:
           name: ${{ inputs.recovery_flavor }}-${{ needs.generate-tree.outputs.codename }}-${{ steps.compile.outputs.target }}
           path: ~/forge_release/*
 
-      - name: Publish Recovery GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: recovery-${{ needs.generate-tree.outputs.codename }}-${{ inputs.recovery_flavor }}-${{ github.run_id }}
-          name: "${{ inputs.recovery_flavor }} for ${{ needs.generate-tree.outputs.codename }} (${{ steps.compile.outputs.target }}image)"
-          prerelease: true
-          files: |
-            ~/forge_release/*.img
-            ~/forge_release/*.zip
-            ~/forge_release/*.cpio
-            ~/forge_release/FORGE_REPORT.md
-          body: |
-            ## ANI-DeviceTree-Forge Automated Recovery Build
-
-            - **Device:** `${{ needs.generate-tree.outputs.vendor }}/${{ needs.generate-tree.outputs.codename }}`
-            - **Flavor / Branch:** `${{ inputs.recovery_flavor }}` (`${{ steps.sync.outputs.branch }}`)
-            - **Build Target:** `${{ steps.compile.outputs.target }}image`
-            - **Bundled GKI `.ko` Modules:** `${{ needs.generate-tree.outputs.gki_modules_count }}`
-
-            > **SAFETY WARNING:** Always test temporarily via `fastboot boot` first before flashing to `recovery`, `boot`, or `vendor_boot`!
-            > Keep your stock partition backup from `/sdcard/ANI-DT-Forge/recovery_dump_${{ needs.generate-tree.outputs.codename }}.zip`.
-            >
-            > **Target Scope:** Boot + Touch + ADB + OTG/SD + Flashing. FBE `/data` decryption is an optional manual post-bringup step.
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+#      - name: Publish Recovery GitHub Release
+#        uses: softprops/action-gh-release@v2
+#        with:
+#          tag_name: recovery-${{ needs.generate-tree.outputs.codename }}-${{ inputs.recovery_flavor }}-${{ github.run_id }}
+#          name: "${{ inputs.recovery_flavor }} for ${{ needs.generate-tree.outputs.codename }} (${{ steps.compile.outputs.target }}image)"
+#          prerelease: true
+#          files: |
+#            ~/forge_release/*.img
+#            ~/forge_release/*.zip
+#            ~/forge_release/*.cpio
+#            ~/forge_release/FORGE_REPORT.md
+#          body: |
+#            ## ANI-DeviceTree-Forge Automated Recovery Build
+#
+#            - **Device:** `${{ needs.generate-tree.outputs.vendor }}/${{ needs.generate-tree.outputs.codename }}`
+#            - **Flavor / Branch:** `${{ inputs.recovery_flavor }}` (`${{ steps.sync.outputs.branch }}`)
+#            - **Build Target:** `${{ steps.compile.outputs.target }}image`
+#            - **Bundled GKI `.ko` Modules:** `${{ needs.generate-tree.outputs.gki_modules_count }}`
+#
+#            > **SAFETY WARNING:** Always test temporarily via `fastboot boot` first before flashing to `recovery`, `boot`, or `vendor_boot`!
+#            > Keep your stock partition backup from `/sdcard/ANI-DT-Forge/recovery_dump_${{ needs.generate-tree.outputs.codename }}.zip`.
+#            >
+#            > **Target Scope:** Boot + Touch + ADB + OTG/SD + Flashing. FBE `/data` decryption is an optional manual post-bringup step.
+#        env:
+#          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
