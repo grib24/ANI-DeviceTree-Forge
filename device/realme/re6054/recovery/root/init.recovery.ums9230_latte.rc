@@ -28,7 +28,6 @@ on boot
     write /sys/block/mmcblk0boot0/force_ro 0
     write /sys/block/mmcblk0boot1/force_ro 0
 
-    # USB ConfigFS setup after musb_sprd.ko is loaded
     setprop sys.usb.configfs 1
     setprop sys.usb.controller musb-hdrc.1.auto
     mount configfs none /config
