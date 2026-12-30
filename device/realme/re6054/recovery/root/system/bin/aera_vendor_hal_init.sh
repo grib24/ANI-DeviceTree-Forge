@@ -86,11 +86,11 @@ if [ -d "$VSRC/lib64" ]; then
     done
 fi
 
-if [ -f "$VSRC/build.prop" ] && [ -x /sbin/resetprop ]; then
+if [ -f "$VSRC/build.prop" ] && [ -x /system/bin/resetprop ]; then
     VREL="$(grep -m1 '^ro.vendor.build.version.release=' "$VSRC/build.prop" | cut -d= -f2)"
     VPATCH="$(grep -m1 '^ro.vendor.build.security_patch=' "$VSRC/build.prop" | cut -d= -f2)"
-    [ -n "$VREL" ] && /sbin/resetprop ro.build.version.release "$VREL"
-    [ -n "$VPATCH" ] && /sbin/resetprop ro.build.version.security_patch "$VPATCH" && /sbin/resetprop ro.vendor.build.security_patch "$VPATCH"
+    [ -n "$VREL" ] && /system/bin/resetprop ro.build.version.release "$VREL"
+    [ -n "$VPATCH" ] && /system/bin/resetprop ro.build.version.security_patch "$VPATCH" && /system/bin/resetprop ro.vendor.build.security_patch "$VPATCH"
 fi
 
 [ "$VDLKM_MOUNTED" = "1" ] && (umount "$DSRC" 2>/dev/null || umount -l "$DSRC" 2>/dev/null || true)
