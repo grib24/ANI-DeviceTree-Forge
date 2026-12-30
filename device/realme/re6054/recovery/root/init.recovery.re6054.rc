@@ -5,15 +5,33 @@ on init
     setprop ro.vendor.tee.gpapi.support true
     setprop sys.usb.configfs 1
     setprop sys.usb.controller musb-hdrc.1.auto
+    start aera-logdump
 
 on post-fs-data
     start hwservicemanager
-    exec u:r:recovery:s0 root root -- /system/bin/sh /system/bin/aera_vendor_hal_init.sh
+    start aera-hal-init
 
 on boot
+    setprop sys.usb.config adb
+    start adbd
     start aera-usb-ensure
 
-service aera-usb-ensure /system/bin/sh -c "sleep 3; s=$(getprop sys.usb.state); if [ x$s != xadb ] && [ x$s != xmtp,adb ]; then setprop sys.usb.config none; sleep 1; setprop sys.usb.config adb; fi"
+# Запись логов ядра и recovery на раздел blackbox без вмешательства в /cache
+service aera-logdump /system/bin/sh -c "while [ ! -e /dev/block/by-name/blackbox ]; do sleep 0.2; done; mkdir -p /mnt/bb; mount -t f2fs /dev/block/by-name/blackbox /mnt/bb; mkdir -p /mnt/bb/aera_log; rm -f /mnt/bb/aera_log/kmsg.txt /mnt/bb/aera_log/recovery.log; cat /proc/kmsg > /mnt/bb/aera_log/kmsg.txt & while true; do [ -f /tmp/recovery.log ] && cp -f /tmp/recovery.log /mnt/bb/aera_log/recovery.log; sync; sleep 1; done"
+    disabled
+    user root
+    group root
+    seclabel u:r:recovery:s0
+
+# Асинхронный запуск HAL-сервисов и последующий старт recovery
+service aera-hal-init /system/bin/sh -c "/system/bin/aera_vendor_hal_init.sh; start recovery"
+    disabled
+    oneshot
+    user root
+    group root
+    seclabel u:r:recovery:s0
+
+service aera-usb-ensure /system/bin/sh -c "sleep 3; s=$$(getprop sys.usb.state); if [ x$$s != xadb ] && [ x$$s != xmtp,adb ]; then setprop sys.usb.config none; sleep 1; setprop sys.usb.config adb; fi"
     disabled
     oneshot
     user root
@@ -21,6 +39,7 @@ service aera-usb-ensure /system/bin/sh -c "sleep 3; s=$(getprop sys.usb.state); 
     seclabel u:r:recovery:s0
 
 service recovery /system/bin/recovery
+    disabled
     override
     socket recovery stream 422 system system
     setenv LD_PRELOAD /system/lib64/libaera_a17_compat.so
@@ -101,5 +120,5 @@ service aera-gatekeeper-unisoc /tmp/vend/bin/hw/android.hardware.gatekeeper@1.0-
     disabled
     user root
     group root
-    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
     seclabel u:r:recovery:s0
