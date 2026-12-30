@@ -73,7 +73,7 @@ fi
 
 for xml in \
     android.hardware.health-service.example.xml \
-    trusty-default.xml \
+    trusty-default.xml vendor.sprd.hardware.boot@1.2.xml \
     android.hardware.security.keymint@2.0-unisoc.service.trusty.xml \
     android.hardware.gatekeeper@1.0-service.trusty.xml; do
     if [ -f "$VSRC/etc/vintf/manifest/$xml" ]; then

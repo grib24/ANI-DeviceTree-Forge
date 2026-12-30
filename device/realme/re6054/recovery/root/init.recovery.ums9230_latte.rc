@@ -22,7 +22,9 @@ on fs
     wait /dev/block/by-name/cache 5
 
 on post-fs-data
+    rm /system/etc/vintf/manifest/vendor.sprd.hardware.boot-service.default.xml
     start hwservicemanager
+    start aera-hal-init
 
 on boot
     write /sys/block/mmcblk0boot0/force_ro 0
@@ -113,6 +115,97 @@ service aera-logdump /system/bin/sh -c "while [ ! -e /dev/block/mmcblk0p49 ]; do
     disabled
     user root
     group root
+    seclabel u:r:recovery:s0
+
+service aera-hal-init /system/bin/sh /system/bin/aera_vendor_hal_init.sh
+    disabled
+    oneshot
+    user root
+    group root
+    seclabel u:r:recovery:s0
+
+service recovery /system/bin/recovery
+    override
+    socket recovery stream 422 system system
+    setenv LD_PRELOAD /system/lib64/libaera_a17_compat.so
+    seclabel u:r:recovery:s0
+    user root
+
+service aera-boot-hal /tmp/vend/bin/hw/vendor.sprd.hardware.boot@1.2-service
+    disabled
+    user root
+    group root
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
+    seclabel u:r:recovery:s0
+
+service aera-allocator /tmp/vend/bin/hw/android.hardware.graphics.allocator@4.0-service
+    disabled
+    user root
+    group root
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
+    seclabel u:r:recovery:s0
+
+service aera-health-service /tmp/vend/bin/hw/android.hardware.health-service.example
+    disabled
+    user root
+    group root
+    capabilities WAKE_ALARM
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
+    seclabel u:r:recovery:s0
+
+service aera-sprd-rpmb /tmp/vend/bin/sprdstorageproxyd -f rpmb -d /dev/trusty-ipc-dev0 -p /tmp/ss
+    disabled
+    oneshot
+    user root
+    group root
+    setenv LD_PRELOAD /system/lib64/libbase.so
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
+    seclabel u:r:recovery:s0
+
+service aera-sprd-ns /tmp/vend/bin/sprdstorageproxyd -f ns -d /dev/trusty-ipc-dev0 -p /tmp/ss
+    disabled
+    user root
+    group root
+    setenv LD_PRELOAD /system/lib64/libbase.so
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
+    seclabel u:r:recovery:s0
+
+service aera-sprd-prodnv /tmp/vend/bin/sprdstorageproxyd -f prodnv -d /dev/trusty-ipc-dev0 -p /tmp/prodnv_ss
+    disabled
+    oneshot
+    user root
+    group root
+    setenv LD_PRELOAD /system/lib64/libbase.so
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
+    seclabel u:r:recovery:s0
+
+service aera-sprd-teens /tmp/vend/bin/sprdstorageproxyd -f teens -d /dev/trusty-ipc-dev0 -p /tmp/tee_ss
+    disabled
+    user root
+    group root
+    setenv LD_PRELOAD /system/lib64/libbase.so
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
+    seclabel u:r:recovery:s0
+
+service aera-trusty-service /tmp/vend/bin/hw/vendor.sprd.hardware.trusty-service
+    disabled
+    user root
+    group root
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
+    seclabel u:r:recovery:s0
+
+service aera-keymint-unisoc /tmp/vend/bin/hw/android.hardware.security.keymint@2.0-unisoc.service.trusty
+    disabled
+    user root
+    group root drmrpc
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
+    seclabel u:r:recovery:s0
+
+service aera-gatekeeper-unisoc /tmp/vend/bin/hw/android.hardware.gatekeeper@1.0-service.trusty
+    disabled
+    user root
+    group root
+    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
     seclabel u:r:recovery:s0
 
 service adbd /system/bin/adbd --device_banner=recovery
