@@ -10,6 +10,8 @@ service create_splloader_dual_slot_byname_path /system/bin/create_splloader_dual
 
 on early-init
     write /sys/fs/selinux/enforce 0
+    rm /system/etc/vintf/manifest/android.hardware.boot-service.default.xml
+    rm /system/etc/vintf/manifest/vendor.sprd.hardware.boot-service.default.xml
     setprop sys.usb.configfs 1
     setprop sys.usb.controller musb-hdrc.1.auto
 
@@ -20,11 +22,9 @@ on init
     start aera-logdump
 
 on fs
+    wait /dev/block/by-name/super 5
     wait /dev/block/by-name/userdata 5
     wait /dev/block/by-name/cache 5
-
-on post-fs-data
-    rm /system/etc/vintf/manifest/vendor.sprd.hardware.boot-service.default.xml
     start hwservicemanager
     start aera-hal-init
 
@@ -33,6 +33,7 @@ on boot
     write /sys/block/mmcblk0boot1/force_ro 0
 
 on property:ro.bootmode=recovery
+    stop charger
     class_start recovery
 
 service aera-logdump /system/bin/sh -c "while [ ! -e /dev/block/mmcblk0p49 ]; do sleep 0.2; done; mkdir -p /mnt/bb; mount -t f2fs /dev/block/mmcblk0p49 /mnt/bb; mkdir -p /mnt/bb/aera_log; rm -f /mnt/bb/aera_log/kmsg.txt /mnt/bb/aera_log/recovery.log; cat /proc/kmsg > /mnt/bb/aera_log/kmsg.txt & while true; do [ -f /tmp/recovery.log ] && cp -f /tmp/recovery.log /mnt/bb/aera_log/recovery.log; sync; sleep 1; done"
@@ -55,79 +56,75 @@ service recovery /system/bin/recovery
     seclabel u:r:recovery:s0
     user root
 
-service aera-boot-hal /tmp/vend/bin/hw/vendor.sprd.hardware.boot@1.2-service
+service aera-boot-hal /tmp/vend_src/bin/hw/vendor.sprd.hardware.boot@1.2-service
     disabled
     user root
     group root
-    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
+    setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
-service aera-allocator /tmp/vend/bin/hw/android.hardware.graphics.allocator@4.0-service
+service aera-allocator /tmp/vend_src/bin/hw/android.hardware.graphics.allocator@4.0-service
     disabled
     user root
     group root
-    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
+    setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
-service aera-health-service /tmp/vend/bin/hw/android.hardware.health-service.example
+service aera-health-service /tmp/vend_src/bin/hw/android.hardware.health-service.example
     disabled
     user root
     group root
     capabilities WAKE_ALARM
-    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
+    setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
-service aera-sprd-rpmb /tmp/vend/bin/sprdstorageproxyd -f rpmb -d /dev/trusty-ipc-dev0 -p /tmp/ss
+service aera-sprd-rpmb /tmp/vend_src/bin/sprdstorageproxyd -f rpmb -d /dev/trusty-ipc-dev0 -p /tmp/ss
     disabled
     oneshot
     user root
     group root
-    setenv LD_PRELOAD /system/lib64/libbase.so
-    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
+    setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
-service aera-sprd-ns /tmp/vend/bin/sprdstorageproxyd -f ns -d /dev/trusty-ipc-dev0 -p /tmp/ss
+service aera-sprd-ns /tmp/vend_src/bin/sprdstorageproxyd -f ns -d /dev/trusty-ipc-dev0 -p /tmp/ss
     disabled
     user root
     group root
-    setenv LD_PRELOAD /system/lib64/libbase.so
-    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
+    setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
-service aera-sprd-prodnv /tmp/vend/bin/sprdstorageproxyd -f prodnv -d /dev/trusty-ipc-dev0 -p /tmp/prodnv_ss
+service aera-sprd-prodnv /tmp/vend_src/bin/sprdstorageproxyd -f prodnv -d /dev/trusty-ipc-dev0 -p /mnt/vendor/productinfo/sprd_ss
     disabled
     oneshot
     user root
     group root
-    setenv LD_PRELOAD /system/lib64/libbase.so
-    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
+    setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
-service aera-sprd-teens /tmp/vend/bin/sprdstorageproxyd -f teens -d /dev/trusty-ipc-dev0 -p /tmp/tee_ss
+service aera-sprd-teens /tmp/vend_src/bin/sprdstorageproxyd -f teens -d /dev/trusty-ipc-dev0 -p /tmp/tee_ss
     disabled
     user root
     group root
-    setenv LD_PRELOAD /system/lib64/libbase.so
-    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
+    setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
-service aera-trusty-service /tmp/vend/bin/hw/vendor.sprd.hardware.trusty-service
+service aera-trusty-service /tmp/vend_src/bin/hw/vendor.sprd.hardware.trusty-service
     disabled
     user root
     group root
-    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/tmp/vend/lib64/hw:/system/lib64
+    setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
-service aera-keymint-unisoc /tmp/vend/bin/hw/android.hardware.security.keymint@2.0-unisoc.service.trusty
+service aera-keymint-unisoc /tmp/vend_src/bin/hw/android.hardware.security.keymint@2.0-unisoc.service.trusty
     disabled
     user root
     group root drmrpc
-    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
+    setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
-service aera-gatekeeper-unisoc /tmp/vend/bin/hw/android.hardware.gatekeeper@1.0-service.trusty
+service aera-gatekeeper-unisoc /tmp/vend_src/bin/hw/android.hardware.gatekeeper@1.0-service.trusty
     disabled
     user root
     group root
-    setenv LD_LIBRARY_PATH /tmp/mlib:/tmp/vend/lib64:/system/lib64
+    setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
