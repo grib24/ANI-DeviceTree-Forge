@@ -83,6 +83,7 @@ service aera-sprd-rpmb /tmp/vend_src/bin/sprdstorageproxyd -f rpmb -d /dev/trust
     oneshot
     user root
     group root
+    setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
@@ -90,6 +91,7 @@ service aera-sprd-ns /tmp/vend_src/bin/sprdstorageproxyd -f ns -d /dev/trusty-ip
     disabled
     user root
     group root
+    setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
@@ -98,6 +100,7 @@ service aera-sprd-prodnv /tmp/vend_src/bin/sprdstorageproxyd -f prodnv -d /dev/t
     oneshot
     user root
     group root
+    setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
@@ -105,6 +108,7 @@ service aera-sprd-teens /tmp/vend_src/bin/sprdstorageproxyd -f teens -d /dev/tru
     disabled
     user root
     group root
+    setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 

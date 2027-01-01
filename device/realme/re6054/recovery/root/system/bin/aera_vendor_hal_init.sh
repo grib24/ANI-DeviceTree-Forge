@@ -74,15 +74,17 @@ fi
 rm -f /system/etc/vintf/manifest/android.hardware.boot-service.default.xml \
       /system/etc/vintf/manifest/vendor.sprd.hardware.boot-service.default.xml 2>/dev/null || true
 
-if [ -d "$VSRC/etc/vintf" ]; then
-    cp -rf "$VSRC"/etc/vintf/* /vendor/etc/vintf/ 2>/dev/null || true
-fi
 if [ -d "$OSRC/etc/vintf" ]; then
     cp -rf "$OSRC"/etc/vintf/* /vendor/etc/vintf/ 2>/dev/null || true
+fi
+if [ -d "$VSRC/etc/vintf" ]; then
+    cp -rf "$VSRC"/etc/vintf/* /vendor/etc/vintf/ 2>/dev/null || true
 fi
 if [ -d "$SESRC/etc/vintf" ]; then
     cp -rf "$SESRC"/etc/vintf/* /system_ext/etc/vintf/ 2>/dev/null || true
 fi
+chmod 0755 /vendor/etc/vintf /vendor/etc/vintf/manifest /system_ext/etc/vintf /system_ext/etc/vintf/manifest 2>/dev/null || true
+chmod 0644 /vendor/etc/vintf/*.xml /vendor/etc/vintf/manifest/*.xml /system_ext/etc/vintf/*.xml /system_ext/etc/vintf/manifest/*.xml 2>/dev/null || true
 
 if [ -d "$VSRC/lib64" ]; then
     for f in "$VSRC"/lib64/*.so; do
@@ -108,13 +110,15 @@ fi
 if [ -e /dev/block/by-name/prodnv ]; then
     ! grep -q " /mnt/vendor " /proc/mounts && mount -t ext4 -o noatime,nosuid,nodev /dev/block/by-name/prodnv /mnt/vendor 2>/dev/null || true
     mkdir -p /mnt/vendor/productinfo/sprd_ss
+    chmod 0775 /mnt/vendor/productinfo/sprd_ss 2>/dev/null || true
 fi
 
 if [ -e /dev/block/by-name/metadata ]; then
     grep -q " /metadata " /proc/mounts || mount -t f2fs -o nodev,noatime,nosuid /dev/block/by-name/metadata /metadata 2>/dev/null || true
 fi
 
-restart servicemanager 2>/dev/null || start servicemanager 2>/dev/null || true
+setprop ctl.restart servicemanager 2>/dev/null || start servicemanager 2>/dev/null || true
+setprop ctl.restart hwservicemanager 2>/dev/null || start hwservicemanager 2>/dev/null || true
 sleep 1
 
 [ -x "$VSRC/bin/hw/android.hardware.graphics.allocator@4.0-service" ] && start aera-allocator
@@ -122,6 +126,7 @@ sleep 1
 [ -x "$VSRC/bin/hw/vendor.sprd.hardware.boot@1.2-service" ] && start aera-boot-hal
 
 if [ -e /dev/trusty-ipc-dev0 ] && [ -x "$VSRC/bin/sprdstorageproxyd" ]; then
+    chmod 0666 /dev/trusty-ipc-dev0 2>/dev/null || true
     start aera-sprd-rpmb
     start aera-sprd-ns
     start aera-sprd-prodnv
@@ -133,7 +138,8 @@ if [ -e /dev/trusty-ipc-dev0 ] && [ -x "$VSRC/bin/sprdstorageproxyd" ]; then
     [ -x "$VSRC/bin/hw/android.hardware.gatekeeper@1.0-service.trusty" ] && start aera-gatekeeper-unisoc
     sleep 1
     setprop crypto.ready 1
-    restart keystore2 2>/dev/null || start keystore2 2>/dev/null || true
+    setprop sys.boot_completed 1
+    setprop ctl.restart keystore2 2>/dev/null || start keystore2 2>/dev/null || true
 fi
 
 echo "aera_vendor_hal_init: finished (VDEV=$VDEV SDEV=$SDEV SEDEV=$SEDEV)" > /dev/kmsg
