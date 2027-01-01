@@ -9,6 +9,7 @@ cc_binary {
         "libutils",
         "android.hardware.gatekeeper-V1-ndk",
         "android.hardware.gatekeeper@1.0",
+        "android.hardware.security.keymint-V4-ndk",
     ],
     cflags: [
         "-Wall",
