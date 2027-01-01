@@ -125,7 +125,6 @@ service aera-trusty-service /tmp/vend_src/bin/hw/vendor.sprd.hardware.trusty-ser
     disabled
     user root
     group root
-    setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so:/tmp/vndk33/lib64/libhidlbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
@@ -133,7 +132,6 @@ service aera-keymint-unisoc /tmp/vend_src/bin/hw/android.hardware.security.keymi
     disabled
     user root
     group root drmrpc
-    setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so:/tmp/vndk33/lib64/libhidlbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
