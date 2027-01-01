@@ -67,6 +67,7 @@ service aera-allocator /tmp/vend_src/bin/hw/android.hardware.graphics.allocator@
     disabled
     user root
     group root
+    setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so:/tmp/vndk33/lib64/libhidlbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
@@ -78,11 +79,19 @@ service aera-health-service /tmp/vend_src/bin/hw/android.hardware.health-service
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
+service aera-tsupplicant /tmp/vend_src/bin/tsupplicant /odm/firmware /odm/firmware/fingerprint /vendor/firmware
+    disabled
+    user root
+    group root system
+    setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so
+    setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
+    seclabel u:r:recovery:s0
+
 service aera-sprd-rpmb /tmp/vend_src/bin/sprdstorageproxyd -f rpmb -d /dev/trusty-ipc-dev0 -p /tmp/ss
     disabled
     oneshot
     user root
-    group root
+    group root system
     setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
@@ -90,7 +99,7 @@ service aera-sprd-rpmb /tmp/vend_src/bin/sprdstorageproxyd -f rpmb -d /dev/trust
 service aera-sprd-ns /tmp/vend_src/bin/sprdstorageproxyd -f ns -d /dev/trusty-ipc-dev0 -p /tmp/ss
     disabled
     user root
-    group root
+    group root system
     setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
@@ -99,7 +108,7 @@ service aera-sprd-prodnv /tmp/vend_src/bin/sprdstorageproxyd -f prodnv -d /dev/t
     disabled
     oneshot
     user root
-    group root
+    group root system
     setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
@@ -107,7 +116,7 @@ service aera-sprd-prodnv /tmp/vend_src/bin/sprdstorageproxyd -f prodnv -d /dev/t
 service aera-sprd-teens /tmp/vend_src/bin/sprdstorageproxyd -f teens -d /dev/trusty-ipc-dev0 -p /tmp/tee_ss
     disabled
     user root
-    group root
+    group root system
     setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
@@ -116,6 +125,7 @@ service aera-trusty-service /tmp/vend_src/bin/hw/vendor.sprd.hardware.trusty-ser
     disabled
     user root
     group root
+    setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so:/tmp/vndk33/lib64/libhidlbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
@@ -123,6 +133,7 @@ service aera-keymint-unisoc /tmp/vend_src/bin/hw/android.hardware.security.keymi
     disabled
     user root
     group root drmrpc
+    setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so:/tmp/vndk33/lib64/libhidlbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
 
@@ -130,5 +141,14 @@ service aera-gatekeeper-unisoc /tmp/vend_src/bin/hw/android.hardware.gatekeeper@
     disabled
     user root
     group root
+    setenv LD_PRELOAD /tmp/vndk33/lib64/libbase.so:/tmp/vndk33/lib64/libhidlbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
+    seclabel u:r:recovery:s0
+
+service aera-gatekeeper-bridge /system/bin/android.hardware.gatekeeper-service.aera
+    disabled
+    user root
+    group root
+    setenv LD_PRELOAD /tmp/vndk33/lib64/libhidlbase.so
+    setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/system/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0

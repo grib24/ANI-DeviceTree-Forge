@@ -41,7 +41,7 @@ OSRC="/tmp/odm_src"
 VNDK33="/tmp/vndk33"
 
 mkdir -p "$VSRC" "$DSRC" "$SSRC" "$SESRC" "$OSRC" "$VNDK33" \
-    /tmp/ss /tmp/tee_ss /mnt/vendor \
+    /tmp/ss /tmp/tee_ss /mnt/vendor/productinfo/sprd_ss \
     /vendor/firmware /vendor/etc/vintf/manifest /system_ext/etc/vintf/manifest /data/vendor/gpu
 
 [ -n "$VDEV" ] && ! grep -q " $VSRC " /proc/mounts && mount -o ro "$VDEV" "$VSRC" 2>/dev/null || true
@@ -50,13 +50,24 @@ mkdir -p "$VSRC" "$DSRC" "$SSRC" "$SESRC" "$OSRC" "$VNDK33" \
 [ -n "$SEDEV" ] && ! grep -q " $SESRC " /proc/mounts && mount -o ro "$SEDEV" "$SESRC" 2>/dev/null || true
 [ -n "$ODEV" ] && ! grep -q " $OSRC " /proc/mounts && mount -o ro "$ODEV" "$OSRC" 2>/dev/null || true
 
+if [ -d "$OSRC/firmware" ] && [ -d /odm ]; then
+    ! grep -q " /odm " /proc/mounts && mount --bind "$OSRC" /odm 2>/dev/null || true
+fi
+
 if [ -f "$SESRC/apex/com.android.vndk.v33.apex" ] && ! grep -q " $VNDK33 " /proc/mounts; then
     unzip -p "$SESRC/apex/com.android.vndk.v33.apex" apex_payload.img > /tmp/vndk33.img 2>/dev/null || true
     [ -s /tmp/vndk33.img ] && mount -o loop,ro /tmp/vndk33.img "$VNDK33" 2>/dev/null || true
 fi
 
 if [ -d "$VSRC/firmware" ]; then
-    for f in "$VSRC"/firmware/mali_csffw*.bin; do
+    for f in "$VSRC"/firmware/mali_csffw*.bin "$VSRC"/firmware/*.elf; do
+        [ -f "$f" ] || continue
+        b="$(basename "$f")"
+        [ -e "/vendor/firmware/$b" ] || cp -f "$f" "/vendor/firmware/$b" 2>/dev/null || true
+    done
+fi
+if [ -d "$OSRC/firmware" ]; then
+    for f in "$OSRC"/firmware/*.elf; do
         [ -f "$f" ] || continue
         b="$(basename "$f")"
         [ -e "/vendor/firmware/$b" ] || cp -f "$f" "/vendor/firmware/$b" 2>/dev/null || true
@@ -107,15 +118,12 @@ if [ -f "$VSRC/build.prop" ] && [ -x /system/bin/resetprop ]; then
     [ -n "$VPATCH" ] && /system/bin/resetprop ro.build.version.security_patch "$VPATCH" && /system/bin/resetprop ro.vendor.build.security_patch "$VPATCH"
 fi
 
-if [ -e /dev/block/by-name/prodnv ]; then
-    ! grep -q " /mnt/vendor " /proc/mounts && mount -t ext4 -o noatime,nosuid,nodev /dev/block/by-name/prodnv /mnt/vendor 2>/dev/null || true
-    mkdir -p /mnt/vendor/productinfo/sprd_ss
-    chmod 0775 /mnt/vendor/productinfo/sprd_ss 2>/dev/null || true
-fi
-
 if [ -e /dev/block/by-name/metadata ]; then
     grep -q " /metadata " /proc/mounts || mount -t f2fs -o nodev,noatime,nosuid /dev/block/by-name/metadata /metadata 2>/dev/null || true
 fi
+
+chmod 0777 /mnt/vendor /mnt/vendor/productinfo /mnt/vendor/productinfo/sprd_ss /tmp/ss /tmp/tee_ss 2>/dev/null || true
+chmod 0666 /dev/trusty-ipc-dev0 /dev/mmcblk0rpmb /dev/hwbinder 2>/dev/null || true
 
 setprop ctl.restart servicemanager 2>/dev/null || start servicemanager 2>/dev/null || true
 setprop ctl.restart hwservicemanager 2>/dev/null || start hwservicemanager 2>/dev/null || true
@@ -126,7 +134,8 @@ sleep 1
 [ -x "$VSRC/bin/hw/vendor.sprd.hardware.boot@1.2-service" ] && start aera-boot-hal
 
 if [ -e /dev/trusty-ipc-dev0 ] && [ -x "$VSRC/bin/sprdstorageproxyd" ]; then
-    chmod 0666 /dev/trusty-ipc-dev0 2>/dev/null || true
+    [ -x "$VSRC/bin/tsupplicant" ] && start aera-tsupplicant
+    sleep 1
     start aera-sprd-rpmb
     start aera-sprd-ns
     start aera-sprd-prodnv
@@ -136,6 +145,8 @@ if [ -e /dev/trusty-ipc-dev0 ] && [ -x "$VSRC/bin/sprdstorageproxyd" ]; then
     sleep 1
     [ -x "$VSRC/bin/hw/android.hardware.security.keymint@2.0-unisoc.service.trusty" ] && start aera-keymint-unisoc
     [ -x "$VSRC/bin/hw/android.hardware.gatekeeper@1.0-service.trusty" ] && start aera-gatekeeper-unisoc
+    sleep 1
+    [ -x /system/bin/android.hardware.gatekeeper-service.aera ] && start aera-gatekeeper-bridge
     sleep 1
     setprop crypto.ready 1
     setprop sys.boot_completed 1

@@ -1,0 +1,18 @@
+cc_binary {
+    name: "android.hardware.gatekeeper-service.aera",
+    recovery: true,
+    srcs: ["main.cpp"],
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "libhidlbase",
+        "liblog",
+        "libutils",
+        "android.hardware.gatekeeper-V1-ndk",
+        "android.hardware.gatekeeper@1.0",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+    ],
+}

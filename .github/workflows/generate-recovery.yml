@@ -543,7 +543,7 @@ jobs:
 
           EXTRA_MKA_TARGETS=""
           if [ "$FLAVOR" = "aera" ]; then
-            EXTRA_MKA_TARGETS="libaera_a17_compat"
+            EXTRA_MKA_TARGETS="libaera_a17_compat android.hardware.gatekeeper-service.aera"
             [ "$ENABLE_FBE" = "true" ] && [ -f "$SRC_DIR/system/core/trusty/storage/proxy/Android.bp" ] && EXTRA_MKA_TARGETS="$EXTRA_MKA_TARGETS storageproxyd_recovery"
           fi
 

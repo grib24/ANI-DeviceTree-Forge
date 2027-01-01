@@ -30,7 +30,8 @@ PRODUCT_PACKAGES += \
     libnativewindow \
     libaera_a17_compat \
     android.hardware.security.secureclock-V1-ndk \
-    storageproxyd_recovery
+    storageproxyd_recovery \
+    android.hardware.gatekeeper-service.aera
 
 # Default Recovery Properties
 PRODUCT_DEFAULT_PROPERTY_OVERRIDES += \
