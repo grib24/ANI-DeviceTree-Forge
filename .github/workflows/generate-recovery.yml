@@ -538,7 +538,7 @@ jobs:
               if n:
                   bp.write_text(new_txt, encoding="utf-8")
                   print(f"[forge] Added recovery_available: true to libgsi_headers in {bp}")
-          for rel_glob in ("system/libhidl/**/Android.bp", "hardware/interfaces/gatekeeper/1.0/**/Android.bp"):
+          for rel_glob in ("system/libhidl/**/Android.bp",):
               for bp in root.glob(rel_glob):
                   txt = bp.read_text(encoding="utf-8", errors="replace")
                   new_txt, n = re.subn(

@@ -1,6 +1,5 @@
 cc_binary {
     name: "android.hardware.gatekeeper-service.aera",
-    recovery: true,
     srcs: ["main.cpp"],
     shared_libs: [
         "libbase",
