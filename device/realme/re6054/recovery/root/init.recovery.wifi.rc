@@ -13,11 +13,11 @@ on property:sys.aera.wlan.up=1 && property:wifi.driver.ready=true
     mkdir /tmp/recovery/sockets 0777 root root
     start wpa_supplicant
 
-service wpa_supplicant /system/bin/wpa_supplicant -Dnl80211 -iwlan0 -dd -O/tmp/recovery/sockets -c/vendor/etc/wifi/wpa_supplicant.conf
+service wpa_supplicant /system/bin/wpa_supplicant -Dnl80211 -iwlan0 -dd -O/tmp/recovery/sockets -c/tmp/recovery/wpa_supplicant.conf
     disabled
     seclabel u:r:recovery:s0
 
-service aera-wlan-ready /system/bin/sh -c "sleep 2; insmod /vendor/lib/modules/cfg80211.ko 2>/dev/null; insmod /vendor/lib/modules/unisoc_wcn_bsp.ko 2>/dev/null; insmod /vendor/lib/modules/sprd_wlan_combo.ko 2>/dev/null; for i in 1 2 3 4 5 6 7 8 9 10; do test -e /sys/class/net/wlan0 && break; sleep 1; done; if test -e /sys/class/net/wlan0; then ifconfig wlan0 up 2>/dev/null; setprop wifi.driver.ready true; fi"
+service aera-wlan-ready /system/bin/sh -c "mkdir -p /tmp/recovery/sockets; printf 'ctrl_interface=/tmp/recovery/sockets\nupdate_config=1\n' > /tmp/recovery/wpa_supplicant.conf; insmod /vendor/lib/modules/cfg80211.ko 2>/dev/null; insmod /vendor/lib/modules/unisoc_wcn_bsp.ko 2>/dev/null; insmod /vendor/lib/modules/sprd_wlan_combo.ko 2>/dev/null; for i in 1 2 3 4 5 6 7 8 9 10; do test -e /sys/class/net/wlan0 && break; sleep 0.5; done; if test -e /sys/class/net/wlan0; then ifconfig wlan0 up 2>/dev/null; setprop wifi.driver.ready true; fi"
     disabled
     oneshot
     user root
