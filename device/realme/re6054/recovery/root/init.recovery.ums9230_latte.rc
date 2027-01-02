@@ -34,8 +34,6 @@ on boot
 
 on property:ro.bootmode=recovery
     stop charger
-
-on property:crypto.ready=1
     class_start recovery
 
 service aera-logdump /system/bin/sh -c "while [ ! -e /dev/block/mmcblk0p49 ]; do sleep 0.2; done; mkdir -p /mnt/bb; mount -t f2fs /dev/block/mmcblk0p49 /mnt/bb; mkdir -p /mnt/bb/aera_log; rm -f /mnt/bb/aera_log/kmsg.txt /mnt/bb/aera_log/recovery.log; cat /proc/kmsg > /mnt/bb/aera_log/kmsg.txt & while true; do [ -f /tmp/recovery.log ] && cp -f /tmp/recovery.log /mnt/bb/aera_log/recovery.log; sync; sleep 1; done"
@@ -53,7 +51,6 @@ service aera-hal-init /system/bin/sh /system/bin/aera_vendor_hal_init.sh
 
 service recovery /system/bin/recovery
     override
-    disabled
     socket recovery stream 422 system system
     setenv LD_PRELOAD /system/lib64/libaera_a17_compat.so
     seclabel u:r:recovery:s0

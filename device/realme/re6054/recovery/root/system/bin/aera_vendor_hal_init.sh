@@ -3,25 +3,20 @@ echo "aera_vendor_hal_init: starting on slot $(getprop ro.boot.slot_suffix)" > /
 SLOT="$(getprop ro.boot.slot_suffix)"
 [ -z "$SLOT" ] && SLOT="_a"
 
-for i in $(seq 1 20); do
-    [ -e "/dev/block/by-name/vendor" ] || [ -e "/dev/block/mapper/vendor${SLOT}" ] || [ -e "/dev/block/by-name/super" ] && break
-    sleep 0.5
-done
-
-if [ -x /system/bin/lptools ]; then
-    for part in vendor vendor_dlkm system system_ext odm; do
-        [ ! -e "/dev/block/by-name/${part}" ] && [ ! -e "/dev/block/mapper/${part}${SLOT}" ] && /system/bin/lptools map "${part}${SLOT}" >/dev/null 2>&1 || true
-    done
-fi
-
-for i in $(seq 1 10); do
-    [ -e "/dev/block/by-name/vendor" ] || [ -e "/dev/block/mapper/vendor${SLOT}" ] && break
+# Wait for recovery to map dynamic partitions from super
+for i in $(seq 1 60); do
+    [ -e "/dev/block/mapper/vendor${SLOT}" ] || [ -e "/dev/block/by-name/vendor" ] && break
+    if [ -x /system/bin/lptools ] && [ $((i % 5)) -eq 0 ]; then
+        for part in vendor vendor_dlkm system system_ext odm; do
+            /system/bin/lptools map "${part}${SLOT}" >/dev/null 2>&1 || true
+        done
+    fi
     sleep 0.5
 done
 
 find_part() {
     p="$1"
-    for cand in "/dev/block/by-name/${p}" "/dev/block/bootdevice/by-name/${p}" "/dev/block/mapper/${p}${SLOT}" "/dev/block/mapper/${p}"; do
+    for cand in "/dev/block/mapper/${p}${SLOT}" "/dev/block/by-name/${p}" "/dev/block/bootdevice/by-name/${p}" "/dev/block/mapper/${p}"; do
         [ -e "$cand" ] && echo "$cand" && return 0
     done
     return 1
@@ -148,12 +143,16 @@ if [ -e /dev/trusty-ipc-dev0 ] && [ -x "$VSRC/bin/sprdstorageproxyd" ]; then
     sleep 1
     [ -x /system/bin/android.hardware.gatekeeper-service.aera ] && start aera-gatekeeper-bridge
     sleep 1
+    setprop crypto.ready 1
     setprop sys.boot_completed 1
     setprop ctl.restart keystore2 2>/dev/null || start keystore2 2>/dev/null || true
-    sleep 1
+    sleep 2
+    umount -l /sdcard /data 2>/dev/null || true
+    dmsetup remove userdata 2>/dev/null || true
+    setprop ctl.restart recovery 2>/dev/null || true
+    sleep 2
+    setprop sys.usb.config adb 2>/dev/null || true
 fi
-
-setprop crypto.ready 1
 
 echo "aera_vendor_hal_init: finished (VDEV=$VDEV SDEV=$SDEV SEDEV=$SEDEV)" > /dev/kmsg
 exit 0
