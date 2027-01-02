@@ -583,6 +583,10 @@ jobs:
           run_mka -k 0 adbd $EXTRA_MKA_TARGETS "${TARGET}image" -j$(nproc --all)
 
           OUT_PROD="$SRC_DIR/out/target/product/$CODENAME"
+          if [ -f "$OUT_PROD/system/bin/android.hardware.gatekeeper-service.aera" ]; then
+            mkdir -p "$OUT_PROD/recovery/root/system/bin"
+            cp -fv "$OUT_PROD/system/bin/android.hardware.gatekeeper-service.aera" "$OUT_PROD/recovery/root/system/bin/"
+          fi
           mkdir -p "$HOME/forge_release"
           find "$OUT_PROD" -maxdepth 1 -type f \( -name '*.img' -o -name '*AERA*.zip' -o -name '*OrangeFox*.zip' -o -name '*PBRP*.zip' \) \
             -exec cp -v {} "$HOME/forge_release/" \;
