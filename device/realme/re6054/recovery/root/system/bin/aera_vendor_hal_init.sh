@@ -148,10 +148,12 @@ if [ -e /dev/trusty-ipc-dev0 ] && [ -x "$VSRC/bin/sprdstorageproxyd" ]; then
     sleep 1
     [ -x /system/bin/android.hardware.gatekeeper-service.aera ] && start aera-gatekeeper-bridge
     sleep 1
-    setprop crypto.ready 1
     setprop sys.boot_completed 1
     setprop ctl.restart keystore2 2>/dev/null || start keystore2 2>/dev/null || true
+    sleep 1
 fi
+
+setprop crypto.ready 1
 
 echo "aera_vendor_hal_init: finished (VDEV=$VDEV SDEV=$SDEV SEDEV=$SEDEV)" > /dev/kmsg
 exit 0
