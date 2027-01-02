@@ -3,15 +3,17 @@ echo "aera_vendor_hal_init: starting on slot $(getprop ro.boot.slot_suffix)" > /
 SLOT="$(getprop ro.boot.slot_suffix)"
 [ -z "$SLOT" ] && SLOT="_a"
 
-# Wait for recovery to map dynamic partitions from super
-for i in $(seq 1 60); do
+setprop sys.usb.config adb 2>/dev/null || true
+stop recovery 2>/dev/null || true
+
+for i in $(seq 1 40); do
     [ -e "/dev/block/mapper/vendor${SLOT}" ] || [ -e "/dev/block/by-name/vendor" ] && break
-    if [ -x /system/bin/lptools ] && [ $((i % 5)) -eq 0 ]; then
+    if [ -x /system/bin/lptools ] && [ $((i % 3)) -eq 1 ]; then
         for part in vendor vendor_dlkm system system_ext odm; do
             /system/bin/lptools map "${part}${SLOT}" >/dev/null 2>&1 || true
         done
     fi
-    sleep 0.5
+    sleep 0.2
 done
 
 find_part() {
@@ -80,15 +82,9 @@ fi
 rm -f /system/etc/vintf/manifest/android.hardware.boot-service.default.xml \
       /system/etc/vintf/manifest/vendor.sprd.hardware.boot-service.default.xml 2>/dev/null || true
 
-if [ -d "$OSRC/etc/vintf" ]; then
-    cp -rf "$OSRC"/etc/vintf/* /vendor/etc/vintf/ 2>/dev/null || true
-fi
-if [ -d "$VSRC/etc/vintf" ]; then
-    cp -rf "$VSRC"/etc/vintf/* /vendor/etc/vintf/ 2>/dev/null || true
-fi
-if [ -d "$SESRC/etc/vintf" ]; then
-    cp -rf "$SESRC"/etc/vintf/* /system_ext/etc/vintf/ 2>/dev/null || true
-fi
+[ -d "$OSRC/etc/vintf" ] && cp -rf "$OSRC"/etc/vintf/* /vendor/etc/vintf/ 2>/dev/null || true
+[ -d "$VSRC/etc/vintf" ] && cp -rf "$VSRC"/etc/vintf/* /vendor/etc/vintf/ 2>/dev/null || true
+[ -d "$SESRC/etc/vintf" ] && cp -rf "$SESRC"/etc/vintf/* /system_ext/etc/vintf/ 2>/dev/null || true
 chmod 0755 /vendor/etc/vintf /vendor/etc/vintf/manifest /system_ext/etc/vintf /system_ext/etc/vintf/manifest 2>/dev/null || true
 chmod 0644 /vendor/etc/vintf/*.xml /vendor/etc/vintf/manifest/*.xml /system_ext/etc/vintf/*.xml /system_ext/etc/vintf/manifest/*.xml 2>/dev/null || true
 
@@ -120,39 +116,51 @@ fi
 chmod 0777 /mnt/vendor /mnt/vendor/productinfo /mnt/vendor/productinfo/sprd_ss /tmp/ss /tmp/tee_ss 2>/dev/null || true
 chmod 0666 /dev/trusty-ipc-dev0 /dev/mmcblk0rpmb /dev/hwbinder 2>/dev/null || true
 
-setprop ctl.restart servicemanager 2>/dev/null || start servicemanager 2>/dev/null || true
-setprop ctl.restart hwservicemanager 2>/dev/null || start hwservicemanager 2>/dev/null || true
-sleep 1
+[ "$(getprop init.svc.servicemanager)" != "running" ] && start servicemanager 2>/dev/null || true
+[ "$(getprop init.svc.hwservicemanager)" != "running" ] && start hwservicemanager 2>/dev/null || true
+sleep 0.2
 
 [ -x "$VSRC/bin/hw/android.hardware.graphics.allocator@4.0-service" ] && start aera-allocator
-[ -x "$VSRC/bin/hw/android.hardware.health-service.example" ] && start aera-health-service
-[ -x "$VSRC/bin/hw/vendor.sprd.hardware.boot@1.2-service" ] && start aera-boot-hal
 
 if [ -e /dev/trusty-ipc-dev0 ] && [ -x "$VSRC/bin/sprdstorageproxyd" ]; then
     [ -x "$VSRC/bin/tsupplicant" ] && start aera-tsupplicant
-    sleep 1
+    sleep 0.3
     start aera-sprd-rpmb
     start aera-sprd-ns
     start aera-sprd-prodnv
     start aera-sprd-teens
-    sleep 1
+    sleep 0.3
     [ -x "$VSRC/bin/hw/vendor.sprd.hardware.trusty-service" ] && start aera-trusty-service
-    sleep 1
+    sleep 0.2
     [ -x "$VSRC/bin/hw/android.hardware.security.keymint@2.0-unisoc.service.trusty" ] && start aera-keymint-unisoc
     [ -x "$VSRC/bin/hw/android.hardware.gatekeeper@1.0-service.trusty" ] && start aera-gatekeeper-unisoc
-    sleep 1
+    sleep 0.2
     [ -x /system/bin/android.hardware.gatekeeper-service.aera ] && start aera-gatekeeper-bridge
-    sleep 1
+    sleep 0.2
     setprop crypto.ready 1
     setprop sys.boot_completed 1
     setprop ctl.restart keystore2 2>/dev/null || start keystore2 2>/dev/null || true
-    sleep 2
-    umount -l /sdcard /data 2>/dev/null || true
-    dmsetup remove userdata 2>/dev/null || true
-    setprop ctl.restart recovery 2>/dev/null || true
-    sleep 2
-    setprop sys.usb.config adb 2>/dev/null || true
+    sleep 0.2
 fi
+
+start recovery 2>/dev/null || true
+
+for i in $(seq 1 40); do
+    if [ -f /tmp/misc/keystore/persistent.sqlite ]; then
+        SZ=$(wc -c < /tmp/misc/keystore/persistent.sqlite 2>/dev/null || echo 0)
+        if [ "$SZ" -gt 200000 ]; then
+            echo "aera_vendor_hal_init: real persistent.sqlite detected (${SZ} bytes), restarting keystore2" > /dev/kmsg
+            chown 1017:1017 /tmp/misc/keystore/persistent.sqlite 2>/dev/null || true
+            chmod 0600 /tmp/misc/keystore/persistent.sqlite 2>/dev/null || true
+            setprop ctl.restart keystore2 2>/dev/null || true
+            break
+        fi
+    fi
+    sleep 0.2
+done
+
+sleep 1.5
+[ "$(getprop sys.usb.config)" != "adb" ] && setprop sys.usb.config adb 2>/dev/null || true
 
 echo "aera_vendor_hal_init: finished (VDEV=$VDEV SDEV=$SDEV SEDEV=$SEDEV)" > /dev/kmsg
 exit 0
