@@ -586,6 +586,7 @@ jobs:
           if [ -f "$OUT_PROD/system/bin/android.hardware.gatekeeper-service.aera" ]; then
             mkdir -p "$OUT_PROD/recovery/root/system/bin"
             cp -fv "$OUT_PROD/system/bin/android.hardware.gatekeeper-service.aera" "$OUT_PROD/recovery/root/system/bin/"
+            run_mka "${TARGET}image" -j$(nproc --all)
           fi
           mkdir -p "$HOME/forge_release"
           find "$OUT_PROD" -maxdepth 1 -type f \( -name '*.img' -o -name '*AERA*.zip' -o -name '*OrangeFox*.zip' -o -name '*PBRP*.zip' \) \
