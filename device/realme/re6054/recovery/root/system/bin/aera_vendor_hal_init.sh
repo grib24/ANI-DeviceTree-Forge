@@ -121,6 +121,8 @@ setprop ctl.restart hwservicemanager 2>/dev/null || true
 sleep 0.2
 
 [ -x "$VSRC/bin/hw/android.hardware.graphics.allocator@4.0-service" ] && start aera-allocator
+chmod 0666 /dev/input/event* 2>/dev/null || true
+[ -x "$VSRC/bin/hw/vendor.sprd.hardware.vibrator-service" ] && start aera-vibrator
 
 if [ -e /dev/trusty-ipc-dev0 ] && [ -x "$VSRC/bin/sprdstorageproxyd" ]; then
     [ -x "$VSRC/bin/tsupplicant" ] && start aera-tsupplicant

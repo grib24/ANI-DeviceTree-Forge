@@ -152,3 +152,10 @@ service aera-gatekeeper-bridge /system/bin/android.hardware.gatekeeper-service.a
     setenv LD_PRELOAD /tmp/vndk33/lib64/libhidlbase.so
     setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/system/lib64:/tmp/vndk33/lib64
     seclabel u:r:recovery:s0
+
+service aera-vibrator /tmp/vend_src/bin/hw/vendor.sprd.hardware.vibrator-service
+    disabled
+    user root
+    group root system input
+    setenv LD_LIBRARY_PATH /tmp/vend_src/lib64:/tmp/vend_src/lib64/hw:/tmp/sys_src/system/lib64:/tmp/se_src/lib64:/tmp/vndk33/lib64
+    seclabel u:r:recovery:s0
