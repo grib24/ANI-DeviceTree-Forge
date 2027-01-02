@@ -116,8 +116,8 @@ fi
 chmod 0777 /mnt/vendor /mnt/vendor/productinfo /mnt/vendor/productinfo/sprd_ss /tmp/ss /tmp/tee_ss 2>/dev/null || true
 chmod 0666 /dev/trusty-ipc-dev0 /dev/mmcblk0rpmb /dev/hwbinder 2>/dev/null || true
 
-[ "$(getprop init.svc.servicemanager)" != "running" ] && start servicemanager 2>/dev/null || true
-[ "$(getprop init.svc.hwservicemanager)" != "running" ] && start hwservicemanager 2>/dev/null || true
+setprop ctl.restart servicemanager 2>/dev/null || true
+setprop ctl.restart hwservicemanager 2>/dev/null || true
 sleep 0.2
 
 [ -x "$VSRC/bin/hw/android.hardware.graphics.allocator@4.0-service" ] && start aera-allocator

@@ -21,7 +21,7 @@ on init
     start create_splloader_dual_slot_byname_path
     start aera-logdump
 
-on fs
+on post-fs-data
     wait /dev/block/by-name/super 5
     wait /dev/block/by-name/userdata 5
     wait /dev/block/by-name/cache 5

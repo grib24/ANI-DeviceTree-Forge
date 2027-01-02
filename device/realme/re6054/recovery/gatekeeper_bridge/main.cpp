@@ -48,8 +48,8 @@ bool ParseAuthToken(const hidl_vec<uint8_t>& bytes, HardwareAuthToken* out) {
     out->userId = static_cast<int64_t>(raw.user_id);
     out->authenticatorId = static_cast<int64_t>(raw.authenticator_id);
     out->authenticatorType =
-        static_cast<HardwareAuthenticatorType>(raw.authenticator_type);
-    out->timestamp.milliSeconds = static_cast<int64_t>(raw.timestamp);
+        static_cast<HardwareAuthenticatorType>(be32toh(raw.authenticator_type));
+    out->timestamp.milliSeconds = static_cast<int64_t>(be64toh(raw.timestamp));
     out->mac.assign(raw.hmac, raw.hmac + sizeof(raw.hmac));
     return true;
 }
