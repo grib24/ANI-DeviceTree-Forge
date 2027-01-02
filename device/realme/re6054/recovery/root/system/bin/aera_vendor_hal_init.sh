@@ -145,16 +145,14 @@ fi
 
 start recovery 2>/dev/null || true
 
-for i in $(seq 1 40); do
-    if [ -f /tmp/misc/keystore/persistent.sqlite ]; then
-        SZ=$(wc -c < /tmp/misc/keystore/persistent.sqlite 2>/dev/null || echo 0)
-        if [ "$SZ" -gt 200000 ]; then
-            echo "aera_vendor_hal_init: real persistent.sqlite detected (${SZ} bytes), restarting keystore2" > /dev/kmsg
-            chown 1017:1017 /tmp/misc/keystore/persistent.sqlite 2>/dev/null || true
-            chmod 0600 /tmp/misc/keystore/persistent.sqlite 2>/dev/null || true
-            setprop ctl.restart keystore2 2>/dev/null || true
-            break
-        fi
+for i in $(seq 1 50); do
+    if [ -f /data/misc/keystore/persistent.sqlite ]; then
+        cp -f /data/misc/keystore/persistent.sqlite /tmp/misc/keystore/persistent.sqlite 2>/dev/null || true
+        chown 1017:1017 /tmp/misc/keystore/persistent.sqlite 2>/dev/null || true
+        chmod 0600 /tmp/misc/keystore/persistent.sqlite 2>/dev/null || true
+        echo "aera_vendor_hal_init: copied /data/misc/keystore/persistent.sqlite, restarting keystore2" > /dev/kmsg
+        setprop ctl.restart keystore2 2>/dev/null || true
+        break
     fi
     sleep 0.2
 done
